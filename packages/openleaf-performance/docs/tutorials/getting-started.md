@@ -136,5 +136,5 @@ altitude, and mass bounds.
 
 - [Architecture](../explanation/architecture.md) -- how the layers fit together
 - [Performance models](../explanation/models.md) -- BADA3 vs BADA4 vs OpenAP vs PS
-- [Multi-backend dispatch](../explanation/backends.md) -- NumPy, CasADi, JAX, PyTorch
-- [Switch backend](../howto/switch-backend.md) -- use CasADi for optimization
+- [Multi-backend dispatch](../explanation/backends.md) -- NumPy, JAX, PyTorch
+- [Switch backend](../howto/switch-backend.md) -- use JAX or PyTorch for gradients and GPUs

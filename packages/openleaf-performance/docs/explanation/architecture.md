@@ -17,7 +17,7 @@ graph TD
     Core["Core<br/>Factory · Trajectory · Envelope"]:::core
     Mod["Models<br/>BADA3 · BADA4 · OpenAP · PS"]:::models
     Phys["Physics<br/>ISA · Aero · TEM · ESF"]:::physics
-    Disp["Numpy dispatch<br/>NumPy · CasADi · JAX · PyTorch"]:::dispatch
+    Disp["Numpy dispatch<br/>NumPy · JAX · PyTorch"]:::dispatch
 
     Core --> Mod
     Core --> Phys
@@ -63,13 +63,12 @@ graph TD
     Det["Backend detection"]:::dispatch
     Wrap["Array wrappers"]:::dispatch
     NP["NumPy"]:::dispatch
-    CA["CasADi"]:::dispatch
     JAX["JAX"]:::dispatch
     PT["PyTorch"]:::dispatch
 
     ISA & Aero & TEM & ESF --> Det
     Det --> Wrap
-    Wrap --> NP & CA & JAX & PT
+    Wrap --> NP & JAX & PT
 ```
 
 ## Layers
@@ -136,8 +135,7 @@ based on input type. See [Multi-backend dispatch](backends.md) for details.
 
 | Decision | Rationale |
 |---|---|
-| CasADi-first dispatch | Trajectory optimization requires symbolic differentiation. CasADi types are checked first because they cannot go through the Array API path. |
-| Array API for non-CasADi | NumPy, JAX, and PyTorch all support the Python Array API standard, so a single code path handles all three. |
+| Array API dispatch | NumPy, JAX, and PyTorch all support the Python Array API standard, so a single code path handles all three. |
 | Lazy trajectory properties | Flight state quantities are expensive to compute and not always needed. `cached_property` avoids redundant work. |
 | Pydantic frozen models | Aircraft data is immutable after parsing. Frozen models prevent accidental mutation and enable hashing. |
 | Mixin composition | `FlightStateMixin` and `PerformanceMixin` separate flight state derivation from performance computation, keeping `TrajectoryData` focused. |

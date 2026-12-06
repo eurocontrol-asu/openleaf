@@ -32,7 +32,7 @@
 
     ---
 
-    NumPy, JAX, CasADi, and PyTorch backends via the Array API standard.
+    NumPy, JAX, and PyTorch backends via the Array API standard.
 
     [:octicons-arrow-right-24: Architecture](openleaf-performance/explanation/architecture/)
 

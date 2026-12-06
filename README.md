@@ -19,7 +19,7 @@
 OpenLeaf provides **open-source tools for aviation sustainability research**. The suite is designed for researchers and aviation professionals who need accurate, reproducible, and differentiable aircraft performance models.
 
 - **Modular Performance Models** — BADA 3/4, Poll-Schumann, OpenAP — all behind a unified interface with pluggable backends.
-- **Multi-Backend Computation** — NumPy, JAX, CasADi, and PyTorch via the Array API standard. From quick analysis to GPU-accelerated optimization.
+- **Multi-Backend Computation** — NumPy, JAX, and PyTorch via the Array API standard. From quick analysis to GPU-accelerated optimization.
 - **Fuel Burn Today, Emissions Next** — accurate fuel-flow modeling now; CO2/NOx and contrail assessment are on the roadmap.
 - **Differentiable by Design** — End-to-end differentiable models for trajectory optimization with automatic differentiation.
 

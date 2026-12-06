@@ -42,7 +42,7 @@ body:
       value: |
         - OpenLeaf version:
         - Python version:
-        - Backend (NumPy / JAX / CasADi / PyTorch):
+        - Backend (NumPy / JAX / PyTorch):
         - Operating system:
     validations:
       required: true

@@ -9,6 +9,12 @@ their committed results (`results/*.json`).
 > from BADA3/BADA4 are subject to the BADA licence and must not be
 > redistributed. The expected-output listings below were removed from the
 > public repository for the same reason.
+>
+> The paper's mass estimation, cost index and optimal altitude experiments
+> were run with the CasADi backend, which has since been removed. The last
+> revision that contains it, together with the examples
+> `01_mass_estimation.py`, `03_cost_index_estimation.py` and
+> `04_vertical_profile_optimisation.py`, is commit `5e3b2e6`.
 
 ## Reproduction workflow
 

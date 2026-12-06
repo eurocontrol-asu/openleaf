@@ -59,6 +59,11 @@ and `core/vX.Y.Z` for `openleaf-core`.
   `interp` is `numpy.interp`. There is no B-spline replacement in
   openleaf; use `scipy.interpolate` directly (for example
   `RegularGridInterpolator` with `method="cubic"`).
+- Examples `01_mass_estimation.py`, `03_cost_index_estimation.py` and
+  `04_vertical_profile_optimisation.py`, which solved their problems with
+  CasADi and IPOPT (they remain available at commit `5e3b2e6`). The README
+  and documentation now describe the NumPy, JAX and PyTorch backends; the
+  package README section "Using with JAX" shows gradients through a model.
 
 #### Fixed
 
