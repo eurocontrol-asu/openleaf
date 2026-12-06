@@ -251,7 +251,7 @@ class PSLimits(LimitsModel[PSLimitsData]):
 
         Fixed-step bisection on ``[CEILING_FLOOR_FT, hmo]``, so the
         computation is vectorised and free of data-dependent control flow on
-        every backend (CasADi turns each step into ``if_else`` nodes). The
+        every backend (``jax.jit`` traces it without Python branching). The
         bisection result is piecewise constant in the inputs; one secant
         (Newton) step on the final bracket makes the root a smooth function
         of mass, temperature deviation and Mach number, so automatic

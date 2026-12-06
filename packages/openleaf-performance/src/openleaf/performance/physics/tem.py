@@ -283,10 +283,10 @@ def residual(
     air_temperature: ArrayScalarLike,
     altitude: ArrayScalarLike,
 ) -> ArrayScalarLike:
-    """Compute TEM residual for use as optimization constraint.
+    """Compute the TEM residual.
 
-    Returns zero when the TEM equation is satisfied. Use as:
-        opti.subject_to(tem.residual(...) == 0)
+    Returns zero when the TEM equation is satisfied; use it as an equality
+    constraint or a penalty term in an optimizer.
 
     Args:
         thrust: Engine thrust [N].

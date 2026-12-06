@@ -2,14 +2,14 @@
 #
 # Derived from OpenAP's aero module (https://github.com/junzis/openap)
 # Copyright (c) Junzi Sun / TU Delft - GNU LGPL v3 (see LICENSES/LGPL-3.0.txt).
-# Modified by EUROCONTROL (2026) for multi-backend (NumPy/CasADi) dispatch; this
+# Modified by EUROCONTROL (2026) for multi-backend (NumPy/JAX/PyTorch) dispatch; this
 # file remains available under the LGPL-3.0.
 
 """OpenAP-compatible aero module using openleaf.performance.numpy.
 
 This module provides the same API as `openap.aero` but uses `openleaf.performance.numpy`
-for all mathematical operations. This enables seamless CasADi symbolic
-compatibility while returning numpy arrays for numerical inputs.
+for all mathematical operations, so it accepts NumPy, JAX and PyTorch inputs
+and returns values of the same backend.
 
 The module is designed to be injected into OpenAP classes via:
     thrust = openap.Thrust('A320')
@@ -74,7 +74,7 @@ def pressure(h: float, dT: float = 0) -> ArrayScalarLike:
         transition. We use the standard ISA model from
         openleaf.performance.physics.isa.
     """
-    # Use OpenLeaf ISA which supports CasADi
+    # Use OpenLeaf ISA, which dispatches across backends
     return isa.air_pressure(h)
 
 

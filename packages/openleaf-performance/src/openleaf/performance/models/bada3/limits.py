@@ -96,7 +96,7 @@ class BADA3LimitsModel(LimitsModel[BADA3LimitsData]):
             Minimum CAS in knots.
 
         Note:
-            Fully vectorized - both config and mass can be arrays or CasADi symbolics.
+            Fully vectorized - both config and mass can be arrays.
         """
         # Select stall speed based on configuration using common utility
         vstall_ref = select_by_config(

@@ -7,12 +7,11 @@ OpenAP (>= 2.5) evaluates its thrust, drag and fuel-flow equations through a
 pluggable math backend (``openap.backends.MathBackend``) passed to each model's
 constructor. Its own backends are bound to one array library each, whereas an
 openleaf model is evaluated with whatever values the caller passes: NumPy
-arrays, CasADi symbols, PyTorch tensors or JAX arrays.
+arrays, PyTorch tensors or JAX arrays.
 
 :class:`OpenleafBackend` forwards every operation to
 :mod:`openleaf.performance.numpy`, which picks the implementation from the
-type of the operands. No NumPy function is ever applied to a CasADi value,
-which CasADi 3.8 deprecates and older CasADi releases reject under NumPy 2.5.
+type of the operands.
 """
 
 from __future__ import annotations
@@ -39,8 +38,8 @@ class OpenleafBackend:
     smooth_guards = False
     """Keep OpenAP's exact equations (``maximum``/``where``) on every backend.
 
-    OpenAP's CasADi backend enables smooth approximations of its guards; leaving
-    them off means a symbolic evaluation computes the same model as a numeric one.
+    OpenAP can replace its guards with smooth approximations; leaving them off
+    means every backend computes the same, exact model.
     """
 
     pi = np.pi

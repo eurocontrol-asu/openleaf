@@ -5,14 +5,14 @@
 OpenLeaf - Aircraft performance models for trajectory optimization.
 
 This package provides aircraft performance models including BADA3, BADA4, OpenAP,
-and Poll-Schumann models with CasADi-compatible operations for seamless trajectory
-optimization.
+and Poll-Schumann models that run on NumPy, JAX and PyTorch arrays, so they can
+be vectorized, compiled and differentiated.
 
 Main modules:
     - core: Core performance model interfaces and abstract base classes
     - models: Aircraft model implementations (BADA3, BADA4, OpenAP, PS)
     - physics: Aerodynamics, ISA atmosphere, and physics utilities
-    - numpy: NumPy-compatible operations supporting CasADi symbolic types
+    - numpy: NumPy-compatible operations dispatching across array backends
     - utils: Type definitions and utility functions
 
 Configuration:
