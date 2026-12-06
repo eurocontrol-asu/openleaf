@@ -7,7 +7,6 @@ import pytest
 
 from openleaf.performance.numpy.backends import Backend
 from openleaf.performance.numpy.backends import get_backend
-from openleaf.performance.numpy.backends import is_casadi_type
 from openleaf.performance.numpy.backends import is_torch_type
 from openleaf.performance.numpy.backends import require_backend
 
@@ -20,16 +19,9 @@ class TestBackendEnum:
         assert Backend.NUMPY.available is True
         assert Backend.NUMPY.module is not None
 
-    def test_casadi_availability(self):
-        """CasADi availability should be correctly detected."""
-        # This test just verifies the property works without error
-        available = Backend.CASADI.available
-        assert isinstance(available, bool)
-
-        if available:
-            assert Backend.CASADI.module is not None
-        else:
-            assert Backend.CASADI.module is None
+    def test_member_values_are_stable(self):
+        """Backend member values are explicit and do not shift."""
+        assert [(b.name, b.value) for b in Backend] == [("NUMPY", 1), ("TORCH", 3)]
 
     def test_torch_availability(self):
         """PyTorch availability should be correctly detected."""
@@ -56,69 +48,12 @@ class TestGetBackend:
         assert get_backend(1.0) == Backend.NUMPY
         assert get_backend([1, 2, 3]) == Backend.NUMPY
 
-    @pytest.mark.skipif(not Backend.CASADI.available, reason="CasADi not installed")
-    def test_casadi_types(self):
-        """CasADi types should return CASADI backend."""
-        ca = Backend.CASADI.module
-        assert get_backend(ca.DM([1, 2, 3])) == Backend.CASADI
-        assert get_backend(ca.MX.sym("x")) == Backend.CASADI
-        assert get_backend(ca.SX.sym("x")) == Backend.CASADI
-
     @pytest.mark.skipif(not Backend.TORCH.available, reason="PyTorch not installed")
     def test_torch_tensors(self):
         """PyTorch tensors should return TORCH backend."""
         torch = Backend.TORCH.module
         x = torch.tensor([1.0, 2.0, 3.0])
         assert get_backend(x) == Backend.TORCH
-
-
-class TestIsCasadiType:
-    """Tests for is_casadi_type function."""
-
-    def test_numpy_array_returns_false(self):
-        """NumPy arrays should not be CasADi types."""
-        x = np.array([1, 2, 3])
-        assert is_casadi_type(x) is False
-
-    def test_python_scalars_return_false(self):
-        """Python scalars should not be CasADi types."""
-        assert is_casadi_type(1) is False
-        assert is_casadi_type(1.0) is False
-        assert is_casadi_type("string") is False
-
-    def test_list_of_numpy_returns_false(self):
-        """Lists of NumPy arrays should not contain CasADi types."""
-        x = [np.array([1, 2]), np.array([3, 4])]
-        assert is_casadi_type(x, recursive=True) is False
-
-    @pytest.mark.skipif(not Backend.CASADI.available, reason="CasADi not installed")
-    def test_casadi_dm(self):
-        """CasADi DM should be detected."""
-        ca = Backend.CASADI.module
-        x = ca.DM([1, 2, 3])
-        assert is_casadi_type(x) is True
-
-    @pytest.mark.skipif(not Backend.CASADI.available, reason="CasADi not installed")
-    def test_casadi_mx(self):
-        """CasADi MX should be detected."""
-        ca = Backend.CASADI.module
-        x = ca.MX.sym("x", 3)
-        assert is_casadi_type(x) is True
-
-    @pytest.mark.skipif(not Backend.CASADI.available, reason="CasADi not installed")
-    def test_casadi_sx(self):
-        """CasADi SX should be detected."""
-        ca = Backend.CASADI.module
-        x = ca.SX.sym("x", 3)
-        assert is_casadi_type(x) is True
-
-    @pytest.mark.skipif(not Backend.CASADI.available, reason="CasADi not installed")
-    def test_list_with_casadi_recursive(self):
-        """Lists containing CasADi types should be detected recursively."""
-        ca = Backend.CASADI.module
-        x = [np.array([1, 2]), ca.DM([3, 4])]
-        assert is_casadi_type(x, recursive=True) is True
-        assert is_casadi_type(x, recursive=False) is False
 
 
 class TestIsTorchType:
@@ -164,11 +99,6 @@ class TestRequireBackend:
         if not Backend.TORCH.available:
             with pytest.raises(ImportError, match="requires torch"):
                 require_backend(Backend.TORCH, "Test feature")
-
-    @pytest.mark.skipif(not Backend.CASADI.available, reason="CasADi not installed")
-    def test_casadi_available_no_raise(self):
-        """Requiring CasADi when available should not raise."""
-        require_backend(Backend.CASADI, "Test feature")  # Should not raise
 
     @pytest.mark.skipif(not Backend.TORCH.available, reason="PyTorch not installed")
     def test_torch_available_no_raise(self):

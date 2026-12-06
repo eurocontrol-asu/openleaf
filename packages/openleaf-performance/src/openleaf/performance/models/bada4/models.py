@@ -112,18 +112,6 @@ def poly_eval(x: list, y: list, c: npt.NDArray):
     """
     coef = c.reshape((len(x), len(y)))
 
-    # If ANY element in x or y is a CasADi type, route the entire computation
-    # through CasADi to avoid mixed numpy/CasADi shape mismatches.  This can
-    # happen when some inputs (e.g. delta from ISA pressure) are plain floats
-    # while others (e.g. mach derived from a CasADi interpolant) are ca.DM or
-    # ca.MX.
-    if np.is_casadi_type(x + y, recursive=True):
-        import casadi as ca
-
-        x_mat = ca.horzcat(*x)  # (1, n_x)
-        y_mat = ca.horzcat(*y)  # (1, n_y)
-        return ca.sum2(ca.mtimes(x_mat, coef) * y_mat)
-
     x = np.stack(x, axis=-1)
     y = np.stack(y, axis=-1)
 

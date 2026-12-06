@@ -2,46 +2,29 @@
 # Copyright (c) 2026 EUROCONTROL
 
 """
-NumPy-compatible array operations supporting CasADi symbolic types.
+NumPy-compatible array operations that dispatch across array backends.
 
-This module provides a drop-in replacement for NumPy that works seamlessly
-with both NumPy arrays and CasADi symbolic types. Functions are automatically
-dispatched to either NumPy or CasADi based on input types.
+This module provides a drop-in replacement for the parts of NumPy used by
+the models. Functions dispatch on their inputs through the Array API
+standard, so the same model code runs on NumPy arrays, JAX arrays and
+PyTorch tensors.
 
 Usage:
     import openleaf.performance.numpy as np
 
-    # Works with regular NumPy arrays
     x = np.array([1, 2, 3])
     y = np.sqrt(x)
 
-    # Also works with CasADi symbolic types
-    import casadi as ca
-    x_sym = ca.MX.sym("x", 3)
-    y_sym = np.sqrt(x_sym)
-
-CasADi Compatibility Notes:
----------------------------
-The following functions work with both NumPy arrays and CasADi symbolic types:
-- Arithmetic: sqrt, cbrt, abs, sum, mean, prod, exp, log, log2, log10, power
-- Trigonometric: sin, cos, tan, arcsin, arccos, arctan, arctan2, sinh, cosh, tanh
-- Degree-based: sind, cosd, tand, arcsind, arccosd, arctan2d
-- Conditional: where, maximum, minimum, clip
-- Logical: logical_and, logical_or, logical_not, all, any
-- Array: array, concatenate, stack, reshape, roll, diag
-
-The following functions are NumPy-only (will NOT work with CasADi):
-- Sorting: sort, argsort, argmax, argmin
-- Statistics: std, var (use mean instead)
-- Array creation: linspace, arange, meshgrid, zeros, ones, full
-  (These create NumPy arrays; CasADi arrays must be created via casadi)
+Functions marked "NumPy-only" below are plain NumPy re-exports: they do not
+dispatch and always return NumPy objects (sorting, cumulative operations,
+statistics such as std and var, and array creation such as linspace, arange,
+meshgrid, zeros, ones and full).
 """
 
 from __future__ import annotations
 
 # =============================================================================
-# NumPy re-exports (functions that don't need CasADi overrides)
-# These either work with CasADi naturally or are array-creation only
+# NumPy re-exports (no backend dispatch)
 # =============================================================================
 from numpy import allclose
 from numpy import arange
@@ -102,8 +85,8 @@ from numpy import var  # NumPy-only
 from numpy import zeros
 
 # =============================================================================
-# CasADi-compatible function overrides
-# These work with both NumPy arrays and CasADi symbolic types
+# Backend-dispatching overrides
+# These work with NumPy, JAX and PyTorch arrays
 # =============================================================================
 # Monadic arithmetic (single argument operations)
 from openleaf.performance.numpy.arithmetic_monadic import abs
@@ -146,7 +129,6 @@ from openleaf.performance.numpy.conditionals import minimum
 from openleaf.performance.numpy.conditionals import where
 
 # Type detection utilities
-from openleaf.performance.numpy.determine_type import is_casadi_type
 from openleaf.performance.numpy.determine_type import is_torch_type
 
 # Interpolation
@@ -168,7 +150,7 @@ from openleaf.performance.numpy.logicals import logical_not
 from openleaf.performance.numpy.logicals import logical_or
 from openleaf.performance.numpy.logicals import not_equal
 
-# CasADi-compatible math functions (override numpy versions)
+# Math functions (override numpy versions)
 from openleaf.performance.numpy.math_functions import arccos
 from openleaf.performance.numpy.math_functions import arccosh
 from openleaf.performance.numpy.math_functions import arcsin
@@ -277,7 +259,6 @@ __all__ = [
     "int64",
     "interp",
     "interpn",
-    "is_casadi_type",
     "is_torch_type",
     "is_data_structured",
     "Backend",

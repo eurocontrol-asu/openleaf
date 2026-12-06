@@ -418,11 +418,6 @@ class TotalEnergyModel:
         """
         if arr is None:
             return np.zeros_like(self._altitude, dtype=bool)
-        if np.is_casadi_type(arr, recursive=False):
-            # A symbolic input is by definition "provided"; NaN-validity is a
-            # numeric concept that cannot be evaluated on an expression graph
-            # (np.isnan is the numpy-only re-export and rejects MX/SX).
-            return np.ones_like(self._altitude, dtype=bool)
         return ~np.isnan(arr)
 
     @property

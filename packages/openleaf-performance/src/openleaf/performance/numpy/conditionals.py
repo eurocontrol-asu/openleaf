@@ -8,7 +8,7 @@
 Conditional selection and comparison operations.
 
 Provides NumPy-like conditional functions (where, maximum, minimum) that work
-with NumPy arrays, CasADi symbolic types, and PyTorch tensors.
+with NumPy arrays, JAX arrays, and PyTorch tensors.
 """
 
 from __future__ import annotations
@@ -23,12 +23,6 @@ __all__ = [
 from openleaf.performance.numpy.backends import Backend
 from openleaf.performance.numpy.backends import get_array_namespace
 from openleaf.performance.numpy.backends import get_backend
-from openleaf.performance.numpy.backends import is_casadi_type
-
-
-def _get_casadi():
-    """Lazy import CasADi."""
-    return Backend.CASADI.module
 
 
 def _promote_to_torch(args: tuple) -> tuple:
@@ -131,10 +125,6 @@ def where(
 
     See syntax here: https://numpy.org/doc/stable/reference/generated/numpy.where.html
     """
-    if is_casadi_type([condition, value_if_true, value_if_false], recursive=True):
-        ca = _get_casadi()
-        return ca.if_else(condition, value_if_true, value_if_false)
-
     # When mixing torch tensors with numpy arrays/scalars, promote to torch
     condition, value_if_true, value_if_false = _promote_to_common_backend(
         condition, value_if_true, value_if_false
@@ -156,9 +146,6 @@ def maximum(
 
     See syntax here: https://numpy.org/doc/stable/reference/generated/numpy.maximum.html
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return where(x1 >= x2, x1, x2)
-
     # Ensure both args are tensors for PyTorch compatibility
     x1, x2 = _ensure_tensor_pair(x1, x2)
 
@@ -178,9 +165,6 @@ def minimum(
 
     See syntax here: https://numpy.org/doc/stable/reference/generated/numpy.minimum.html
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return where(x1 <= x2, x1, x2)
-
     # Ensure both args are tensors for PyTorch compatibility
     x1, x2 = _ensure_tensor_pair(x1, x2)
 

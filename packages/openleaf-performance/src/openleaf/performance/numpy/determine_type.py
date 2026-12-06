@@ -8,7 +8,7 @@
 Type detection utilities for handling different array backends.
 
 Provides functions to detect and handle different numeric types including
-NumPy arrays, CasADi types, PyTorch tensors, and Python scalars.
+NumPy arrays, PyTorch tensors, and Python scalars.
 
 Note:
     This module re-exports functions from backends.py for backward compatibility.
@@ -19,13 +19,11 @@ from __future__ import annotations
 
 
 __all__ = [
-    "is_casadi_type",
     "is_iterable",
     "is_torch_type",
 ]
 
 # Re-export from backends for backward compatibility
-from openleaf.performance.numpy.backends import is_casadi_type
 from openleaf.performance.numpy.backends import is_torch_type
 
 

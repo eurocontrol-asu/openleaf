@@ -1,14 +1,13 @@
 """Cross-backend tests for flight envelope limits across all models.
 
 Verifies that min_cas, max_cas, max_mach, and max_altitude work correctly
-across NumPy, PyTorch, JAX, and CasADi for BADA3, BADA4, PS, and OpenAP,
+across NumPy, PyTorch, and JAX for BADA3, BADA4, PS, and OpenAP,
 and across all relevant aerodynamic configurations.
 
 Backend matrix:
     - NumPy: baseline reference values
     - PyTorch: tensor dispatch and numerical parity
     - JAX: Array API dispatch and numerical parity
-    - CasADi: symbolic computation and evaluate-to-numeric parity
 """
 
 from __future__ import annotations
@@ -28,7 +27,6 @@ from openleaf.performance.physics import isa
 # ---------------------------------------------------------------------------
 
 has_torch = Backend.TORCH.available
-has_casadi = Backend.CASADI.available
 
 try:
     import jax
@@ -42,14 +40,10 @@ except ImportError:
     jnp = None  # type: ignore[assignment]
 
 skip_no_torch = pytest.mark.skipif(not has_torch, reason="PyTorch not installed")
-skip_no_casadi = pytest.mark.skipif(not has_casadi, reason="CasADi not installed")
 skip_no_jax = pytest.mark.skipif(not has_jax, reason="JAX not installed")
 
 if has_torch:
     import torch
-
-if has_casadi:
-    import casadi as ca
 
 
 # ---------------------------------------------------------------------------
@@ -60,8 +54,6 @@ if has_casadi:
 def to_float(x) -> float:
     if has_torch and isinstance(x, torch.Tensor):
         return float(x.detach().cpu())
-    if has_casadi and isinstance(x, (ca.DM, ca.MX, ca.SX)):
-        return float(x)
     if has_jax and isinstance(x, jax.Array):
         return float(x)
     return float(x)
@@ -221,42 +213,6 @@ class TestBADA3Limits:
         result = self.model.limits.max_altitude(state)
         assert isinstance(result, jax.Array)
         assert_close(result, ref, label="jax max_altitude")
-
-    # --- CasADi ---
-
-    @skip_no_casadi
-    @pytest.mark.parametrize("config", ALL_CONFIGS)
-    def test_casadi_min_cas(self, config):
-        ref = to_float(self.model.limits.min_cas(self._min_cas_state(config)))
-        state = {
-            "aerodynamic_configuration": config,
-            "aircraft_mass": ca.DM(MASS_KG),
-        }
-        result = self.model.limits.min_cas(state)
-        assert_close(result, ref, label=f"casadi min_cas[{config}]")
-
-    @skip_no_casadi
-    def test_casadi_max_altitude(self):
-        ref = to_float(self.model.limits.max_altitude(self._max_alt_state()))
-        state = {
-            "aircraft_mass": ca.DM(MASS_KG),
-            "delta_isa": ca.DM(DELTA_ISA),
-        }
-        result = self.model.limits.max_altitude(state)
-        assert_close(result, ref, label="casadi max_altitude")
-
-    @skip_no_casadi
-    def test_casadi_max_altitude_symbolic(self):
-        """Verify gradient flows through max_altitude."""
-        m_sym = ca.MX.sym("m")
-        disa_sym = ca.MX.sym("disa")
-        state = {"aircraft_mass": m_sym, "delta_isa": disa_sym}
-        result = self.model.limits.max_altitude(state)
-        grad = ca.jacobian(result, m_sym)
-        F = ca.Function("F", [m_sym, disa_sym], [grad])
-        g = float(F(MASS_KG, DELTA_ISA))
-        # Gradient w.r.t. mass should be non-positive (heavier → lower ceiling)
-        assert g <= 0 + 1e-9, f"d(max_alt)/dm should be ≤ 0, got {g}"
 
 
 # ---------------------------------------------------------------------------
@@ -437,72 +393,6 @@ class TestBADA4Limits:
         assert_finite(result, f"jax max_altitude[{config}]")
         assert_close(result, ref, label=f"jax max_altitude[{config}]")
 
-    # --- CasADi ---
-
-    @skip_no_casadi
-    @pytest.mark.parametrize("config", ALL_CONFIGS)
-    def test_casadi_min_cas(self, config):
-        ref = to_float(self.model.limits.min_cas(self._state(config)))
-        state = {
-            "aerodynamic_configuration": config,
-            "aircraft_mass": ca.DM(MASS_KG),
-            "mach_number": ca.DM(MACH),
-        }
-        result = self.model.limits.min_cas(state)
-        assert_close(result, ref, label=f"casadi min_cas[{config}]")
-
-    @skip_no_casadi
-    @pytest.mark.parametrize("config", ALL_CONFIGS)
-    def test_casadi_max_cas(self, config):
-        ref = to_float(self.model.limits.max_cas(self._state(config)))
-        state = {
-            "aerodynamic_configuration": config,
-            "aircraft_mass": ca.DM(MASS_KG),
-            "mach_number": ca.DM(MACH),
-        }
-        result = self.model.limits.max_cas(state)
-        assert_close(result, ref, label=f"casadi max_cas[{config}]")
-
-    @skip_no_casadi
-    @pytest.mark.parametrize("config", ALL_CONFIGS)
-    def test_casadi_max_mach(self, config):
-        ref = to_float(self.model.limits.max_mach(self._state(config)))
-        state = {
-            "aerodynamic_configuration": config,
-            "aircraft_mass": ca.DM(MASS_KG),
-            "mach_number": ca.DM(MACH),
-        }
-        result = self.model.limits.max_mach(state)
-        assert_close(result, ref, label=f"casadi max_mach[{config}]")
-
-    @skip_no_casadi
-    @pytest.mark.parametrize("config", ALL_CONFIGS)
-    def test_casadi_max_altitude(self, config):
-        ref = to_float(self.model.limits.max_altitude(self._state(config)))
-        state = {
-            "aerodynamic_configuration": config,
-            "aircraft_mass": ca.DM(MASS_KG),
-            "mach_number": ca.DM(MACH),
-        }
-        result = self.model.limits.max_altitude(state)
-        assert_close(result, ref, label=f"casadi max_altitude[{config}]")
-
-    @skip_no_casadi
-    def test_casadi_min_cas_symbolic(self):
-        """Verify gradient flows through min_cas w.r.t. mass."""
-        m_sym = ca.MX.sym("m")
-        state = {
-            "aerodynamic_configuration": AerodynamicConfig.CR,
-            "aircraft_mass": m_sym,
-            "mach_number": ca.DM(MACH),
-        }
-        result = self.model.limits.min_cas(state)
-        grad = ca.jacobian(result, m_sym)
-        F = ca.Function("F", [m_sym], [grad])
-        g = float(F(MASS_KG))
-        # Heavier aircraft → higher stall speed → positive gradient
-        assert g > 0, f"d(min_cas)/dm should be > 0, got {g}"
-
 
 # ---------------------------------------------------------------------------
 # PS limits — max_mach (altitude-dependent) and max_altitude
@@ -659,54 +549,6 @@ class TestPSLimits:
         assert result.shape == (3,)
         assert float(result[0]) < float(result[2])
 
-    # --- CasADi ---
-
-    @skip_no_casadi
-    def test_casadi_max_mach(self):
-        ref = to_float(self.model.limits.max_mach(self._state()))
-        state = {
-            "altitude": ca.DM(ALT_FT),
-            "air_pressure": ca.DM(AIR_PRESSURE),
-        }
-        result = self.model.limits.max_mach(state)
-        assert_close(result, ref, label="casadi ps max_mach")
-
-    @skip_no_casadi
-    def test_casadi_max_altitude(self):
-        ref = to_float(self.model.limits.max_altitude(self._max_alt_state()))
-        state = self._max_alt_state(ca.DM(self.CEILING_MASS_KG), ca.DM(self.CEILING_DELTA_ISA))
-        result = self.model.limits.max_altitude(state)
-        assert_close(result, ref, rtol=1e-12, label="casadi ps max_altitude")
-
-    @skip_no_casadi
-    def test_casadi_max_altitude_symbolic(self):
-        """Bisection and secant step stay symbolic, with a negative Jacobian."""
-        m_sym = ca.MX.sym("m")
-        disa_sym = ca.MX.sym("disa")
-        result = self.model.limits.max_altitude(self._max_alt_state(m_sym, disa_sym))
-        jac = ca.jacobian(result, ca.vertcat(m_sym, disa_sym))
-        F = ca.Function("F", [m_sym, disa_sym], [result, jac])
-
-        h, j = F(self.CEILING_MASS_KG, self.CEILING_DELTA_ISA)
-        ref = to_float(self.model.limits.max_altitude(self._max_alt_state()))
-        assert_close(h, ref, rtol=1e-12, label="casadi symbolic ps max_altitude")
-        d_mass, d_delta_isa = (float(v) for v in np.asarray(j).ravel())
-        assert d_mass < 0.0
-        assert d_delta_isa < 0.0
-
-    @skip_no_casadi
-    def test_casadi_max_mach_symbolic(self):
-        """Verify CasADi can differentiate max_mach w.r.t. altitude."""
-        h_sym = ca.MX.sym("h")
-        p_sym = ca.MX.sym("p")
-        state = {"altitude": h_sym, "air_pressure": p_sym}
-        result = self.model.limits.max_mach(state)
-        grad = ca.jacobian(result, h_sym)
-        F = ca.Function("F", [h_sym, p_sym], [grad])
-        g = float(F(ALT_FT, AIR_PRESSURE))
-        # At cruise altitude above crossover, max Mach is constant → gradient ≈ 0
-        assert math.isfinite(g)
-
 
 # ---------------------------------------------------------------------------
 # OpenAP limits — constant limits, all backends
@@ -761,16 +603,6 @@ class TestOpenAPLimits:
         state = {
             "altitude": jnp.float64(ALT_FT),
             "aircraft_mass": jnp.float64(MASS_KG),
-        }
-        assert to_float(self.model.limits.max_cas(state)) == self.model.limits.vmo
-        assert to_float(self.model.limits.max_mach(state)) == self.model.limits.mmo
-        assert to_float(self.model.limits.max_altitude(state)) == self.model.limits.hmo
-
-    @skip_no_casadi
-    def test_casadi_limits_accept_symbolic_state(self):
-        state = {
-            "altitude": ca.DM(ALT_FT),
-            "aircraft_mass": ca.DM(MASS_KG),
         }
         assert to_float(self.model.limits.max_cas(state)) == self.model.limits.vmo
         assert to_float(self.model.limits.max_mach(state)) == self.model.limits.mmo

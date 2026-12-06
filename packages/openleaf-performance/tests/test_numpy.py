@@ -1,13 +1,11 @@
 """Tests for openleaf.performance.numpy module.
 
-Tests both NumPy and CasADi backends for mathematical operations.
+Tests the NumPy-compatible mathematical operations.
 """
 
 from __future__ import annotations
 
-import casadi as cas
 import numpy as np
-import pytest
 
 import openleaf.performance.numpy as anp
 
@@ -70,45 +68,6 @@ class TestLogicals:
         expected = np.array([-1.0, 0.5, 1.0])
         np.testing.assert_array_almost_equal(result, expected)
 
-    # CasADi backend tests
-    def test_logical_and_casadi(self):
-        """Test logical_and with CasADi symbols."""
-        x = cas.SX.sym("x")
-        y = cas.SX.sym("y")
-        result = anp.logical_and(x > 0, y > 0)
-        assert isinstance(result, cas.SX)
-
-    def test_logical_or_casadi(self):
-        """Test logical_or with CasADi symbols."""
-        x = cas.SX.sym("x")
-        y = cas.SX.sym("y")
-        result = anp.logical_or(x > 0, y > 0)
-        assert isinstance(result, cas.SX)
-
-    def test_logical_not_casadi(self):
-        """Test logical_not with CasADi symbols."""
-        x = cas.SX.sym("x")
-        result = anp.logical_not(x > 0)
-        assert isinstance(result, cas.SX)
-
-    def test_clip_casadi(self):
-        """Test clip with CasADi symbols."""
-        x = cas.SX.sym("x")
-        result = anp.clip(x, 0.0, 1.0)
-        assert isinstance(result, cas.SX)
-
-    def test_all_casadi_raises_on_axis(self):
-        """Test all with CasADi raises on axis parameter."""
-        x = cas.SX.sym("x", 3)
-        with pytest.raises(NotImplementedError):
-            anp.all(x, axis=0)
-
-    def test_any_casadi_raises_on_axis(self):
-        """Test any with CasADi raises on axis parameter."""
-        x = cas.SX.sym("x", 3)
-        with pytest.raises(NotImplementedError):
-            anp.any(x, axis=0)
-
 
 class TestTrigonometric:
     """Test trigonometric functions."""
@@ -132,12 +91,6 @@ class TestTrigonometric:
         result = anp.sind(0.0)
         np.testing.assert_almost_equal(result, 0.0)
 
-    def test_sind_casadi(self):
-        """Test sind with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.sind(x)
-        assert isinstance(result, cas.SX)
-
     # Cosine functions
     def test_cosd_numpy(self):
         """Test cosd (cosine in degrees) with NumPy."""
@@ -145,12 +98,6 @@ class TestTrigonometric:
         np.testing.assert_almost_equal(result, 1.0)
         result = anp.cosd(90.0)
         np.testing.assert_almost_equal(result, 0.0, decimal=10)
-
-    def test_cosd_casadi(self):
-        """Test cosd with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.cosd(x)
-        assert isinstance(result, cas.SX)
 
     # Tangent functions
     def test_tand_numpy(self):
@@ -160,12 +107,6 @@ class TestTrigonometric:
         result = anp.tand(0.0)
         np.testing.assert_almost_equal(result, 0.0)
 
-    def test_tand_casadi(self):
-        """Test tand with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.tand(x)
-        assert isinstance(result, cas.SX)
-
     # Inverse trig functions
     def test_arcsind_numpy(self):
         """Test arcsind (arcsine returning degrees) with NumPy."""
@@ -174,12 +115,6 @@ class TestTrigonometric:
         result = anp.arcsind(0.0)
         np.testing.assert_almost_equal(result, 0.0)
 
-    def test_arcsind_casadi(self):
-        """Test arcsind with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.arcsind(x)
-        assert isinstance(result, cas.SX)
-
     def test_arccosd_numpy(self):
         """Test arccosd (arccosine returning degrees) with NumPy."""
         result = anp.arccosd(1.0)
@@ -187,25 +122,12 @@ class TestTrigonometric:
         result = anp.arccosd(0.0)
         np.testing.assert_almost_equal(result, 90.0)
 
-    def test_arccosd_casadi(self):
-        """Test arccosd with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.arccosd(x)
-        assert isinstance(result, cas.SX)
-
     def test_arctan2d_numpy(self):
         """Test arctan2d (arctan2 returning degrees) with NumPy."""
         result = anp.arctan2d(1.0, 1.0)
         np.testing.assert_almost_equal(result, 45.0)
         result = anp.arctan2d(1.0, 0.0)
         np.testing.assert_almost_equal(result, 90.0)
-
-    def test_arctan2d_casadi(self):
-        """Test arctan2d with CasADi."""
-        x = cas.SX.sym("x")
-        y = cas.SX.sym("y")
-        result = anp.arctan2d(y, x)
-        assert isinstance(result, cas.SX)
 
 
 class TestMathFunctions:
@@ -294,12 +216,6 @@ class TestArithmetic:
         result = anp.abs(np.array([-1.0, 2.0, -3.0]))
         np.testing.assert_array_equal(result, np.array([1.0, 2.0, 3.0]))
 
-    def test_abs_casadi(self):
-        """Test abs with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.abs(x)
-        assert isinstance(result, cas.SX)
-
     def test_sign_numpy(self):
         """Test sign with NumPy."""
         x = np.array([-5.0, 0.0, 3.0])
@@ -332,12 +248,6 @@ class TestComparisons:
         result = anp.equal(x, y)
         expected = np.array([True, False, True])
         np.testing.assert_array_equal(result, expected)
-
-    def test_equal_casadi(self):
-        """Test equal with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.equal(x, 1.0)
-        assert isinstance(result, cas.SX)
 
     def test_not_equal_numpy(self):
         """Test not_equal with NumPy."""
@@ -429,12 +339,6 @@ class TestConditionals:
         result = anp.where(False, 1.0, 2.0)
         assert result == 2.0
 
-    def test_where_casadi(self):
-        """Test where with CasADi."""
-        x = cas.SX.sym("x")
-        result = anp.where(x > 0, x, -x)
-        assert isinstance(result, cas.SX)
-
 
 class TestArrayCreation:
     """Test array creation functions."""
@@ -458,62 +362,3 @@ class TestArrayCreation:
         result = anp.ones_like(x)
         expected = np.array([1.0, 1.0, 1.0])
         np.testing.assert_array_equal(result, expected)
-
-
-class TestCasADiSpecific:
-    """Test CasADi-specific behavior."""
-
-    def test_sqrt_casadi(self):
-        """Test sqrt with CasADi symbol."""
-        x = cas.SX.sym("x")
-        result = anp.sqrt(x)
-        assert isinstance(result, cas.SX)
-        # Evaluate
-        f = cas.Function("f", [x], [result])
-        assert float(f(4.0)) == pytest.approx(2.0)
-
-    def test_power_casadi(self):
-        """Test power with CasADi symbol."""
-        x = cas.SX.sym("x")
-        result = anp.power(x, 2.0)
-        assert isinstance(result, cas.SX)
-        f = cas.Function("f", [x], [result])
-        assert float(f(3.0)) == pytest.approx(9.0)
-
-    def test_exp_casadi(self):
-        """Test exp with CasADi symbol."""
-        x = cas.SX.sym("x")
-        result = anp.exp(x)
-        assert isinstance(result, cas.SX)
-
-    def test_log_casadi(self):
-        """Test log with CasADi symbol."""
-        x = cas.SX.sym("x")
-        result = anp.log(x)
-        assert isinstance(result, cas.SX)
-
-    def test_sin_casadi(self):
-        """Test sin with CasADi symbol."""
-        x = cas.SX.sym("x")
-        result = anp.sin(x)
-        assert isinstance(result, cas.SX)
-
-    def test_cos_casadi(self):
-        """Test cos with CasADi symbol."""
-        x = cas.SX.sym("x")
-        result = anp.cos(x)
-        assert isinstance(result, cas.SX)
-
-    def test_minimum_casadi(self):
-        """Test minimum with CasADi symbols."""
-        x = cas.SX.sym("x")
-        y = cas.SX.sym("y")
-        result = anp.minimum(x, y)
-        assert isinstance(result, cas.SX)
-
-    def test_maximum_casadi(self):
-        """Test maximum with CasADi symbols."""
-        x = cas.SX.sym("x")
-        y = cas.SX.sym("y")
-        result = anp.maximum(x, y)
-        assert isinstance(result, cas.SX)

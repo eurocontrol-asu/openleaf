@@ -1,10 +1,9 @@
 """Tests for the Poll-Schumann aircraft performance model.
 
 Tests cover aerodynamics (including Reynolds effects), engine model,
-and CasADi symbolic compatibility.
+flight envelope limits and validation against pycontrails.
 """
 
-import casadi as ca
 import numpy as np
 import pytest
 
@@ -277,41 +276,6 @@ class TestPSIntegration:
 
         # L/D should be reasonable
         assert 10 < cl / cd < 80
-
-
-class TestPSSymbolic:
-    """Tests for CasADi symbolic compatibility."""
-
-    def test_symbolic_thrust_and_gradient(self, ps_model: PSModel):
-        """Test symbolic thrust and gradient computation."""
-        mach_sym = ca.MX.sym("mach")
-        T_sym = ca.MX.sym("T")  # absolute temperature [K]
-        p_sym = ca.MX.sym("p")  # absolute pressure [Pa]
-
-        state = {
-            "mach_number": mach_sym,
-            "air_temperature": T_sym,
-            "air_pressure": p_sym,
-        }
-        thrust = ps_model.engine.thrust_max(state)
-        assert isinstance(thrust, ca.MX)
-
-        jac = ca.jacobian(thrust, ca.vertcat(mach_sym, T_sym, p_sym))
-        f = ca.Function("thrust_jac", [mach_sym, T_sym, p_sym], [jac])
-        h = 10668.0
-        grad = np.array(f(0.78, isa.air_temperature(h), isa.air_pressure(h))).flatten()
-
-        assert np.all(np.isfinite(grad))
-
-    def test_symbolic_drag(self, ps_model: PSModel):
-        """Test symbolic drag computation."""
-        cl_sym, mach_sym = ca.MX.sym("cl"), ca.MX.sym("mach")
-        T_sym, p_sym = ca.MX.sym("T"), ca.MX.sym("p")
-
-        cd = ps_model.aerodynamics._drag_coef_clean(
-            cl=cl_sym, mach=mach_sym, air_temperature=T_sym, air_pressure=p_sym
-        )
-        assert isinstance(cd, ca.MX)
 
 
 class TestPSHelperFunctions:
@@ -1027,70 +991,6 @@ class TestPSLimitsArray:
 
         assert isinstance(max_mach, np.ndarray), "Expected array output"
         assert max_mach.shape == altitudes.shape, "Shape mismatch"
-
-
-class TestPSLimitsSymbolic:
-    """Tests for PS limits with CasADi symbolic inputs."""
-
-    def test_max_mach_symbolic_altitude(self, ps_model: PSModel):
-        """Test max_mach with CasADi symbolic altitude."""
-        alt_sym = ca.MX.sym("altitude")
-        # Compute pressure from altitude symbolically
-        pressure_sym = isa.air_pressure(alt_sym * units.FT)
-        state = {
-            "altitude": alt_sym,
-            "air_pressure": pressure_sym,
-            "atm_speed_limit": False,  # Use scalar to simplify
-        }
-
-        max_mach = ps_model.limits.max_mach(state)
-
-        assert isinstance(max_mach, ca.MX), "Expected CasADi MX output"
-
-        # Evaluate at cruise altitude
-        f = ca.Function("max_mach", [alt_sym], [max_mach])
-        result = float(f(35000.0))
-
-        assert result > 0.7, "max_mach at FL350 too low"
-        assert result < 0.95, "max_mach at FL350 too high"
-
-    def test_max_mach_symbolic_gradient(self, ps_model: PSModel):
-        """Test gradient of max_mach w.r.t. altitude."""
-        alt_sym = ca.MX.sym("altitude")
-        pressure_sym = isa.air_pressure(alt_sym * units.FT)
-        state = {
-            "altitude": alt_sym,
-            "air_pressure": pressure_sym,
-            "atm_speed_limit": False,
-        }
-
-        max_mach = ps_model.limits.max_mach(state)
-        grad = ca.jacobian(max_mach, alt_sym)
-
-        f = ca.Function("grad_max_mach", [alt_sym], [grad])
-        grad_val = float(f(20000.0))
-
-        # Gradient should be finite (relationship may vary with altitude)
-        assert np.isfinite(grad_val), "Gradient should be finite"
-
-    def test_max_altitude_symbolic_gradient(self, ps_model: PSModel):
-        """max_altitude is a CasADi expression in mass and delta_isa."""
-        m_sym = ca.MX.sym("m")
-        disa_sym = ca.MX.sym("disa")
-        max_alt = ps_model.limits.max_altitude(
-            {"aircraft_mass": m_sym, "delta_isa": disa_sym, "mach_number": 0.78}
-        )
-        assert isinstance(max_alt, ca.MX)
-
-        f = ca.Function("f", [m_sym, disa_sym], [max_alt, ca.gradient(max_alt, m_sym)])
-        h, dh_dm = (float(v) for v in f(73500.0, 15.0))
-        h_ref = float(
-            ps_model.limits.max_altitude(
-                {"aircraft_mass": 73500.0, "delta_isa": 15.0, "mach_number": 0.78}
-            )
-        )
-        assert h == pytest.approx(h_ref, rel=1e-12)
-        assert dh_dm < 0.0
 
 
 class TestPSMaxMachAltitudeUnits:

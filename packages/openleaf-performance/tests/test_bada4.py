@@ -2,7 +2,7 @@
 Tests for BADA4 aircraft performance models.
 
 Tests cover XML parsing, engine models (jet, turboprop, piston), aerodynamics,
-and CasADi symbolic compatibility.
+flight envelope limits and validation against the PTD reference tables.
 """
 
 from pathlib import Path
@@ -20,7 +20,6 @@ except Exception:
 
 import itertools
 
-import casadi as ca
 import numpy as np
 from ptd_parser import parse_ptd_file
 
@@ -378,73 +377,6 @@ class TestBADA4Integration:
         assert 0 < cl < 1.5
         assert cd > 0
         assert drag > 0
-
-
-class TestBADA4Symbolic:
-    """Tests for CasADi symbolic compatibility."""
-
-    def test_symbolic_thrust_and_gradient(self, bada4_model):
-        """Test symbolic thrust computation and gradient extraction."""
-        p_sym = ca.MX.sym("air_pressure")
-        t_sym = ca.MX.sym("air_temperature")
-        mach_sym = ca.MX.sym("mach")
-
-        thrust = bada4_model.engine.thrust_max(
-            {
-                "air_pressure": p_sym,
-                "air_temperature": t_sym,
-                "mach_number": mach_sym,
-                "engine_setting": EngineSetting.MCMB,
-                "delta_isa": 0.0,
-            }
-        )
-        assert isinstance(thrust, ca.MX)
-
-        # Verify gradient computation
-        jac = ca.jacobian(thrust, ca.vertcat(p_sym, t_sym, mach_sym))
-        f = ca.Function("thrust_jac", [p_sym, t_sym, mach_sym], [jac])
-        h = 10668.0
-        grad = np.array(f(isa.air_pressure(h), isa.air_temperature(h), 0.78)).flatten()
-
-        assert np.all(np.isfinite(grad))
-
-    def test_symbolic_drag(self, bada4_model):
-        """Test symbolic drag coefficient computation."""
-        cl_sym, mach_sym = ca.MX.sym("cl"), ca.MX.sym("mach")
-
-        cd = bada4_model.aerodynamics.drag_coef(
-            {
-                "lift_coef": cl_sym,
-                "mach_number": mach_sym,
-                "hlid": "0",
-                "lg": LandingGearPosition.UP,
-            }
-        )
-        assert isinstance(cd, ca.MX)
-
-    def test_optimization_ready(self, bada4_model):
-        """Test that model can be used in CasADi optimization."""
-        p = ca.MX.sym("air_pressure")
-        t = ca.MX.sym("air_temperature")
-        v = ca.MX.sym("v")
-
-        mach = v / ca.sqrt(isa.GAMMA * isa.R * t)
-
-        thrust = bada4_model.engine.thrust_max(
-            {
-                "air_pressure": p,
-                "air_temperature": t,
-                "mach_number": mach,
-                "engine_setting": EngineSetting.MCMB,
-                "delta_isa": 0.0,
-            }
-        )
-
-        f = ca.Function("thrust_obj", [p, t, v], [thrust])
-        h = 10000.0
-        result = f(isa.air_pressure(h), isa.air_temperature(h), 230.0)
-
-        assert float(result) > 0
 
 
 # ==============================================================================
@@ -995,127 +927,6 @@ class TestBADA4LimitsArray:
         assert isinstance(min_cas, np.ndarray), "Expected array output"
         assert min_cas.shape == machs.shape, "Shape mismatch"
         assert np.all(min_cas > 0), "All stall speeds must be positive"
-
-
-class TestBADA4LimitsSymbolic:
-    """Tests for BADA4 limits with CasADi symbolic inputs."""
-
-    def test_max_cas_symbolic_lg_extended(self, bada4_model):
-        """Test max_cas with CasADi symbolic lg_extended."""
-        lg_sym = ca.MX.sym("lg_extended")
-        state = {"hl_position": "0", "lg_extended": lg_sym}
-
-        max_cas = bada4_model.limits.max_cas(state)
-
-        assert isinstance(max_cas, ca.MX), "Expected CasADi MX output"
-
-        # Evaluate at both gear positions
-        f = ca.Function("max_cas", [lg_sym], [max_cas])
-        gear_up = float(f(0))  # False
-        gear_down = float(f(1))  # True
-
-        assert gear_up > 0, "max_cas gear up must be positive"
-        assert gear_down > 0, "max_cas gear down must be positive"
-        assert gear_up >= gear_down, "VMO >= VLE expected"
-
-    def test_max_mach_symbolic_lg_extended(self, bada4_model):
-        """Test max_mach with CasADi symbolic lg_extended."""
-        lg_sym = ca.MX.sym("lg_extended")
-        state = {"lg_extended": lg_sym}
-
-        max_mach = bada4_model.limits.max_mach(state)
-
-        assert isinstance(max_mach, ca.MX), "Expected CasADi MX output"
-
-        f = ca.Function("max_mach", [lg_sym], [max_mach])
-        gear_up = float(f(0))
-        gear_down = float(f(1))
-
-        assert gear_up >= gear_down, "MMO >= MLE expected"
-
-    def test_min_cas_symbolic_mass(self, bada4_model):
-        """Test min_cas with CasADi symbolic mass."""
-        mass_sym = ca.MX.sym("mass")
-        state = {
-            "aircraft_mass": mass_sym,
-            "hl_position": "0",
-            "lg_extended": False,
-            "mach_number": 0.3,
-        }
-
-        min_cas = bada4_model.limits.min_cas(state)
-
-        assert isinstance(min_cas, ca.MX), "Expected CasADi MX output"
-
-        f = ca.Function("min_cas", [mass_sym], [min_cas])
-        result = float(f(65000.0))
-
-        assert result > 50, "Stall speed too low"
-        assert result < 250, "Stall speed too high"
-
-    def test_min_cas_symbolic_lg_extended(self, bada4_model):
-        """Test min_cas with CasADi symbolic lg_extended."""
-        lg_sym = ca.MX.sym("lg_extended")
-        state = {
-            "aircraft_mass": 65000.0,
-            "hl_position": "0",
-            "lg_extended": lg_sym,
-            "mach_number": 0.3,
-        }
-
-        min_cas = bada4_model.limits.min_cas(state)
-
-        assert isinstance(min_cas, ca.MX), "Expected CasADi MX output"
-
-        # Should be able to evaluate for both gear positions
-        f = ca.Function("min_cas", [lg_sym], [min_cas])
-        gear_up = float(f(0))
-        gear_down = float(f(1))
-
-        assert gear_up > 0, "min_cas gear up must be positive"
-        assert gear_down > 0, "min_cas gear down must be positive"
-
-    def test_min_cas_symbolic_gradient(self, bada4_model):
-        """Test gradient of min_cas w.r.t. mass."""
-        mass_sym = ca.MX.sym("mass")
-        state = {
-            "aircraft_mass": mass_sym,
-            "hl_position": "0",
-            "lg_extended": False,
-            "mach_number": 0.3,
-        }
-
-        min_cas = bada4_model.limits.min_cas(state)
-        grad = ca.jacobian(min_cas, mass_sym)
-
-        f = ca.Function("grad_min_cas", [mass_sym], [grad])
-        grad_val = float(f(65000.0))
-
-        # Gradient should be positive (stall speed increases with mass)
-        assert grad_val > 0, "d(min_cas)/d(mass) should be positive"
-        assert np.isfinite(grad_val), "Gradient should be finite"
-
-    def test_min_cas_symbolic_both_mass_and_lg(self, bada4_model):
-        """Test min_cas with both mass and lg_extended as symbolic."""
-        mass_sym = ca.MX.sym("mass")
-        lg_sym = ca.MX.sym("lg_extended")
-        state = {
-            "aircraft_mass": mass_sym,
-            "hl_position": "0",
-            "lg_extended": lg_sym,
-            "mach_number": 0.3,
-        }
-
-        min_cas = bada4_model.limits.min_cas(state)
-
-        assert isinstance(min_cas, ca.MX), "Expected CasADi MX output"
-
-        # Should be able to compute Jacobian w.r.t. both inputs
-        jac = ca.jacobian(min_cas, ca.vertcat(mass_sym, lg_sym))
-        f = ca.Function("jac_min_cas", [mass_sym, lg_sym], [jac])
-        grad = np.array(f(65000.0, 0)).flatten()
-
-        assert np.all(np.isfinite(grad)), "Gradients should be finite"
 
 
 class TestBADA4DescentPTDValidation:
