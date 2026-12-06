@@ -3,7 +3,7 @@
 Fuel Flow Evaluation from Flight Trajectory.
 
 This example demonstrates how to compute fuel flow using OpenLeaf's TrajectoryData
-workflow. Given a known aircraft mass (e.g., from Example 01), it computes:
+workflow. Given a known aircraft mass (e.g., from a mass estimate), it computes:
     - Required thrust from TEM (Total Energy Model)
     - Fuel flow at that thrust level
     - Total fuel consumption over the flight

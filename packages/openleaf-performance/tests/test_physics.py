@@ -6,7 +6,6 @@ conversions, plus airspeed conversions and aerodynamic calculations.
 Includes property-based tests using Hypothesis.
 """
 
-import casadi as ca
 import numpy as np
 import pytest
 from hypothesis import assume
@@ -50,12 +49,6 @@ class TestTheta:
         assert t[0] == 1.0
         assert np.all(np.diff(t) < 0)  # Decreasing with altitude
 
-    def test_symbolic(self):
-        """Test CasADi symbolic compatibility."""
-        h_sym = ca.MX.sym("h")
-        t_sym = theta(h_sym)
-        assert isinstance(t_sym, ca.MX)
-
 
 class TestDelta:
     """Tests for delta (pressure ratio) function."""
@@ -79,12 +72,6 @@ class TestDelta:
         d_above = delta(h_above)
         assert np.isclose(d_below, d_above, rtol=1e-3)
 
-    def test_symbolic(self):
-        """Test CasADi symbolic compatibility."""
-        h_sym = ca.MX.sym("h")
-        d_sym = delta(h_sym)
-        assert isinstance(d_sym, ca.MX)
-
 
 class TestAirTemperature:
     """Tests for air_temperature function (absolute values)."""
@@ -104,12 +91,6 @@ class TestAirTemperature:
         assert T.shape == h.shape
         assert np.isclose(T[0], isa.TAU_SL)
         assert np.all(np.diff(T) < 0)  # Decreasing with altitude
-
-    def test_symbolic(self):
-        """Test CasADi symbolic compatibility."""
-        h_sym = ca.MX.sym("h")
-        T_sym = air_temperature(h_sym)
-        assert isinstance(T_sym, ca.MX)
 
 
 class TestAirPressure:
@@ -134,12 +115,6 @@ class TestAirPressure:
         p_above = air_pressure(h_above)
         assert np.isclose(p_below, p_above, rtol=1e-3)
 
-    def test_symbolic(self):
-        """Test CasADi symbolic compatibility."""
-        h_sym = ca.MX.sym("h")
-        p_sym = air_pressure(h_sym)
-        assert isinstance(p_sym, ca.MX)
-
 
 class TestPressureAltitude:
     """Tests for pressure_altitude function."""
@@ -154,12 +129,6 @@ class TestPressureAltitude:
     def test_sea_level(self):
         """Pressure P_SL gives altitude 0."""
         assert np.isclose(pressure_altitude(isa.P_SL), 0.0)
-
-    def test_symbolic(self):
-        """Test CasADi symbolic compatibility."""
-        p_sym = ca.MX.sym("p")
-        h_sym = pressure_altitude(p_sym)
-        assert isinstance(h_sym, ca.MX)
 
 
 class TestAtmosphericState:
@@ -336,32 +305,6 @@ class TestAircraftAirspeed:
             AircraftAirspeed(T=isa.TAU_SL, p=isa.P_SL, v=100, mach=0.3)  # Two inputs
 
 
-class TestAircraftAirspeedSymbolic:
-    """Tests for CasADi symbolic compatibility."""
-
-    def test_symbolic_mach(self):
-        """Test symbolic Mach computation."""
-        T = ca.MX.sym("T")
-        p = ca.MX.sym("p")
-        v = ca.MX.sym("v")
-
-        airspeed = AircraftAirspeed(T, p, v=v)
-        mach = airspeed.mach_number
-
-        assert isinstance(mach, ca.MX)
-
-    def test_symbolic_cas(self):
-        """Test symbolic CAS computation from TAS."""
-        T = ca.MX.sym("T")
-        p = ca.MX.sym("p")
-        v = ca.MX.sym("v")
-
-        airspeed = AircraftAirspeed(T, p, v=v)
-        cas = airspeed.calibrated_airspeed
-
-        assert isinstance(cas, ca.MX)
-
-
 class TestCrossoverAltitude:
     """Tests for crossover altitude calculation."""
 
@@ -401,14 +344,6 @@ class TestThrustRequired:
             thrust_required_from_acceleration(self.DRAG, self.MASS, self.TAS, vs, acc),
             rel=1e-12,
         )
-
-    def test_casadi_symbolic_zero_f(self):
-        """The guarded f form stays symbolic and evaluates to drag at f = 0."""
-        f = ca.MX.sym("f")
-        expr = thrust_required(self.DRAG, self.MASS, self.TAS, 0.0, f)
-        evaluate = ca.Function("thrust", [f], [expr])
-        assert float(evaluate(0.0)) == pytest.approx(self.DRAG)
-        assert float(evaluate(1.0)) == pytest.approx(self.DRAG)
 
     @pytest.mark.parametrize("as_array", [False, True])
     def test_model_uses_acceleration_when_given(self, as_array):

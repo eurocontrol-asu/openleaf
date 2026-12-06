@@ -245,7 +245,7 @@ def select_by_config(
 
     This is a utility function to reduce code duplication when selecting
     values based on AerodynamicConfig enum. It handles vectorized config
-    values for CasADi compatibility.
+    values.
 
     Args:
         config: AerodynamicConfig enum value (scalar or array).

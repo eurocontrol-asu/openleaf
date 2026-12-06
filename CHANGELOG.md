@@ -38,16 +38,35 @@ and `core/vX.Y.Z` for `openleaf-core`.
   `openleaf.performance.numpy`, so it no longer falls back to raw NumPy on
   openap 2.5+. Outputs are unchanged between openap 2.4 and 2.6.
 - `ArrayScalarLike` is typed by the operators backend values provide
-  (`ArrayExpression`) rather than by CasADi classes, so code type-checks with
-  the annotations casadi 3.8 ships.
+  (`ArrayExpression`) rather than by concrete array classes.
+
+#### Removed
+
+- **Breaking:** the CasADi backend. The `casadi` and `optimization` extras
+  are removed and `all` no longer installs casadi. `is_casadi_type` (in
+  `openleaf.performance.numpy`, `.backends` and `.determine_type`) and
+  `Backend.CASADI` are removed; `Backend.NUMPY` and `Backend.TORCH` keep
+  their values. Models, physics functions, `TrajectoryData`,
+  `TotalEnergyModel` and `openleaf.performance.numpy` no longer accept
+  CasADi `MX`/`SX`/`DM` values. Results for NumPy, JAX and PyTorch inputs
+  are unchanged. Migration: compute gradients with JAX (`jax.grad`) or
+  PyTorch (`torch.autograd`) through the same models and functions. No
+  published release contains the CasADi backend; code that still needs it
+  can install the last revision that has it, commit `5e3b2e6`:
+  `pip install "openleaf-performance[casadi] @ git+https://github.com/eurocontrol-asu/openleaf@5e3b2e6#subdirectory=packages/openleaf-performance"`.
+- `interpn(method="bspline")`, which CasADi computed, now raises
+  `ValueError`; `interpn` supports `"linear"` and `"nearest"` (SciPy), and
+  `interp` is `numpy.interp`. There is no B-spline replacement in
+  openleaf; use `scipy.interpolate` directly (for example
+  `RegularGridInterpolator` with `method="cubic"`).
+- Examples `01_mass_estimation.py`, `03_cost_index_estimation.py` and
+  `04_vertical_profile_optimisation.py`, which solved their problems with
+  CasADi and IPOPT (they remain available at commit `5e3b2e6`). The README
+  and documentation now describe the NumPy, JAX and PyTorch backends; the
+  package README section "Using with JAX" shows gradients through a model.
 
 #### Fixed
 
-- The CasADi backend works with numpy 2.5 and casadi 3.8: no NumPy function
-  is applied to CasADi values any more (casadi 3.7 failed on them under
-  numpy 2.5; casadi 3.8 warned). Symbolic `TrajectoryData.acceleration` and
-  `TotalEnergyModel` with symbolic inputs, which failed on every casadi
-  release, now work.
 - `tem.f_from_state`: the level-flight test is on specific excess power
   (1e-3 m/s) rather than a 1e-10 N thrust excess, so f no longer jumps between
   1 and ~1e14 with the last bits of thrust and drag (#46).

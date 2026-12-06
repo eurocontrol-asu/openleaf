@@ -22,7 +22,6 @@ keywords = [
     "trajectory",
     "optimization",
     "BADA",
-    "CasADi",
     "differentiable",
 ]
 classifiers = [
@@ -49,9 +48,6 @@ dependencies = [
 
 [project.optional-dependencies]
 # Computational backends (optional; the NumPy backend works out of the box)
-casadi = [
-    "casadi>=3.6.0",
-]
 torch = [
     "torch>=2.0.0",
 ]
@@ -63,8 +59,7 @@ cuda12 = [
     "jax[cuda12]>=0.9.1",
 ]
 # Backend aliases
-optimization = ["openleaf-performance[casadi]"]  # Trajectory optimization requires CasADi
-gpu = ["openleaf-performance[torch]"]            # GPU acceleration via PyTorch
+gpu = ["openleaf-performance[torch]"]  # GPU acceleration via PyTorch
 # Optional aircraft performance data sources
 openap = [
     "openap>=2.5,<2.7",
@@ -74,7 +69,7 @@ ps = [
 ]
 # All optional runtime features (dev tooling lives in [dependency-groups])
 all = [
-    "openleaf-performance[casadi,torch,jax,openap,ps]",
+    "openleaf-performance[torch,jax,openap,ps]",
 ]
 
 [project.urls]
@@ -97,7 +92,6 @@ dev = [
     "mypy>=1.13.0",
     "pandas-stubs>=2.0.0",
     "pip-audit>=2.7.0",
-    "casadi>=3.6.0",
     "torch>=2.0.0",
     "jax>=0.9.1",
     "openap>=2.5,<2.7",
@@ -179,7 +173,6 @@ no_implicit_optional = false
 module = [
     "openap.*",
     "pycontrails.*",
-    "casadi.*",
     "pandas.*",
     "scipy.*",
     "xarray.*",
@@ -190,7 +183,7 @@ ignore_missing_imports = true
 module = [
     "openleaf.performance.numpy.*",
 ]
-# CasADi dispatch layer has complex type unions - targeted ignores
+# Multi-backend dispatch layer has complex type unions - targeted ignores
 disable_error_code = ["arg-type", "return-value", "assignment", "union-attr"]
 
 [[tool.mypy.overrides]]
@@ -198,7 +191,7 @@ module = [
     "openleaf.performance.physics.*",
     "openleaf.performance.models.*",
 ]
-# Physics and models modules: allow flexible return types for CasADi compat
+# Physics and models modules: allow flexible return types for multi-backend arrays
 # call-overload: np.equal/np.where with enum types
 # operator: bitwise ops with ArrayScalarLike unions
 # attr-defined: duck-typed generics access attributes via TypeVar
@@ -261,8 +254,6 @@ omit = [
     "*/_version.py",
     "*/tests/*",
     "*/__init__.py",
-    # CasADi-specific code paths tested separately
-    "*/numpy/interpolate.py",
 ]
 
 [tool.coverage.report]

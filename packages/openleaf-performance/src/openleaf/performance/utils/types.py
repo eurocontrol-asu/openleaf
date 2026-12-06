@@ -29,12 +29,12 @@ import pandas as pd
 class ArrayExpression(Protocol):
     """Array value from a backend other than NumPy, used through its operators.
 
-    Covers CasADi ``MX``/``SX``/``DM``, PyTorch tensors and JAX arrays. The
-    dispatch layer in :mod:`openleaf.performance.numpy` picks the implementation
-    from the runtime type, so the model code only needs the elementwise
-    operators. Operands from different families (say, ``MX`` and ``SX``) do not
-    combine at runtime; that is a property of the caller's inputs, which a
-    single static type cannot express.
+    Covers PyTorch tensors and JAX arrays. The dispatch layer in
+    :mod:`openleaf.performance.numpy` picks the implementation from the runtime
+    type, so the model code only needs the elementwise operators. Operands from
+    different families (say, a PyTorch tensor and a JAX array) do not combine
+    at runtime; that is a property of the caller's inputs, which a single
+    static type cannot express.
     """
 
     def __add__(self, other: Any, /) -> Self: ...

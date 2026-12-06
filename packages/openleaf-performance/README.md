@@ -9,7 +9,6 @@
   <a href="https://github.com/eurocontrol-asu/openleaf/actions/workflows/ci.yml"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/eurocontrol-asu/openleaf/gh-pages/badges/openleaf-performance/coverage.json" alt="Coverage"></a>
   <!-- Stack -->
   <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+">
-  <img src="https://img.shields.io/badge/casadi-symbolic-orange" alt="CasADi">
   <img src="https://img.shields.io/badge/pytorch-supported-red" alt="PyTorch">
   <img src="https://img.shields.io/badge/jax-supported-green" alt="JAX">
   <img src="https://img.shields.io/badge/typed-strict-blue" alt="Typed">
@@ -24,14 +23,14 @@
 
 ---
 
-A modular, differentiable aircraft performance modeling framework supporting BADA3, BADA4, Poll-Schumann, OpenAP, and more. Designed for trajectory optimization using CasADi symbolic computation.
+A modular, differentiable aircraft performance modeling framework supporting BADA3, BADA4, Poll-Schumann, OpenAP, and more. The same model code runs on NumPy, JAX and PyTorch arrays, so it can be vectorized, compiled and differentiated, for example for trajectory optimization.
 
 ## Features
 
 - **Unified ICAO Interface**: Initialize any aircraft model with just an ICAO code (e.g., `PSModel("A320")`)
 - **Multi-Model Support**: BADA3, BADA4, Poll-Schumann, and OpenAP aircraft performance models
-- **Multi-Backend**: Write once, run anywhere with NumPy, PyTorch, JAX, or CasADi arrays via the [Array API Standard](https://data-apis.org/array-api/latest/). All model functions (`drag_coef`, `thrust_max`, `thrust_min`, `fuel_flow`, `fuel_flow_min`) are tested across all backends and aircraft types (jet, turboprop, piston)
-- **CasADi Integration**: Full symbolic differentiation support for trajectory optimization
+- **Multi-Backend**: Write once, run anywhere with NumPy, PyTorch, or JAX arrays via the [Array API Standard](https://data-apis.org/array-api/latest/). All model functions (`drag_coef`, `thrust_max`, `thrust_min`, `fuel_flow`, `fuel_flow_min`) are tested across all backends and aircraft types (jet, turboprop, piston)
+- **Automatic Differentiation**: Gradients through every model with JAX or PyTorch, for trajectory optimization and parameter estimation
 - **Flight Envelope Limits**: VMO, MMO, HMO, stall speeds, buffet onset, and more
 - **Modular Architecture**: Clean separation of aircraft data, engine models, and aerodynamic models
 
@@ -131,49 +130,52 @@ from openleaf.performance.models.bada3 import BADA3Model
 model = BADA3Model("A320")
 ```
 
-### Using with CasADi
+### Using with JAX
 
-The power of OpenLeaf: all functions work seamlessly with CasADi symbolic types!
+All functions accept JAX arrays, so models can be differentiated, vectorized and compiled:
 
 ```python
-import casadi as ca
-import openleaf.performance.numpy as anp
+import jax
+import jax.numpy as jnp
+
 from openleaf.performance.models.ps import PSModel
 from openleaf.performance.physics import isa
+
+jax.config.update("jax_enable_x64", True)
 
 # Initialize model
 ps_model = PSModel("B738")
 
-# Create symbolic variables
-altitude = ca.SX.sym("h")  # meters
-mach = ca.SX.sym("M")
-aircraft_mass = ca.SX.sym("m")
 
-# OpenLeaf ISA functions work with CasADi!
-air_temperature = isa.air_temperature(altitude)
-air_pressure = isa.air_pressure(altitude)
+def fuel_flow(altitude, mach, aircraft_mass):
+    """Cruise fuel flow [kg/s] at altitude [m], Mach and mass [kg]."""
+    air_temperature = isa.air_temperature(altitude)
+    air_pressure = isa.air_pressure(altitude)
+    c_lift = ps_model.lift_coefficient(aircraft_mass, air_pressure, mach)
+    c_drag = ps_model.aerodynamics.drag_coef_with_state(
+        cl=c_lift,
+        mach=mach,
+        air_temperature=air_temperature,
+        air_pressure=air_pressure,
+    )
+    thrust = ps_model.compute_thrust_required(aircraft_mass, c_lift, c_drag)
+    return ps_model.engine.fuel_flow(
+        {
+            "thrust": thrust,
+            "mach_number": mach,
+            "air_temperature": air_temperature,
+            "air_pressure": air_pressure,
+            "altitude": altitude,
+        }
+    )
 
-# PSModel methods work with CasADi!
-c_lift = ps_model.lift_coefficient(aircraft_mass, air_pressure, mach)
-c_drag = ps_model.aerodynamics.drag_coef_with_state(
-    cl=c_lift,
-    mach=mach,
-    air_temperature=air_temperature,
-    air_pressure=air_pressure,
-)
-thrust = ps_model.compute_thrust_required(aircraft_mass, c_lift, c_drag)
-fuel_flow = ps_model.engine.fuel_flow(
-    {
-        "thrust": thrust,
-        "mach_number": mach,
-        "air_temperature": air_temperature,
-        "air_pressure": air_pressure,
-        "altitude": altitude,
-    }
-)
 
-# Compute gradients for optimization
-grad = ca.gradient(fuel_flow, altitude)
+# Gradient of fuel flow with respect to altitude, Mach and mass
+grads = jax.grad(fuel_flow, argnums=(0, 1, 2))(10000.0, 0.78, 65000.0)
+
+# Vectorize over a batch of altitudes and compile
+altitudes = jnp.linspace(8000.0, 12000.0, 5)
+ff = jax.jit(jax.vmap(fuel_flow, in_axes=(0, None, None)))(altitudes, 0.78, 65000.0)
 ```
 
 ### Basic Performance Calculations
@@ -249,7 +251,7 @@ openleaf/
 │   ├── openap/            # OpenAP wrapper
 │   └── ps/                # Poll-Schumann model
 ├── numpy/                 # Multi-backend NumPy operations (Array API)
-│   ├── backends.py        # Backend detection (NumPy/PyTorch/JAX/CasADi)
+│   ├── backends.py        # Backend detection (NumPy/PyTorch/JAX)
 │   ├── determine_type.py  # Runtime type dispatch
 │   └── ...                # Arithmetic, trig, conditionals, etc.
 ├── physics/
@@ -283,20 +285,18 @@ uv pip install pycontrails
 
 ## Examples
 
-See `examples/` for complete demonstrations reproducing the results in the paper:
+See `examples/` for complete demonstrations:
 
 | Example | Description |
 |---------|-------------|
-| `01_mass_estimation.py` | Estimate aircraft mass from ADS-B climb data |
 | `02_fuel_flow_estimation.py` | Compute fuel flow along a trajectory |
-| `03_cost_index_estimation.py` | Estimate airline cost index from cruise data |
-| `04_vertical_profile_optimisation.py` | Optimise altitude-speed profile for minimum fuel |
+| `05_fleet_mass_gpu.py` | Estimate takeoff mass for a fleet of flights with PyTorch |
+| `06_jax_parametric.py` | Parametric cruise simulations with JAX `jit` and `vmap` |
 
 ```bash
-uv run python examples/01_mass_estimation.py --model ps
 uv run python examples/02_fuel_flow_estimation.py --model bada4
-uv run python examples/03_cost_index_estimation.py --model ps
-uv run python examples/04_vertical_profile_optimisation.py --model ps
+uv run python examples/05_fleet_mass_gpu.py --fleet-size 1000
+uv run python examples/06_jax_parametric.py
 ```
 
 ## Development
@@ -327,12 +327,6 @@ result_np = anp.sqrt(x_np)
 x_torch = torch.tensor([1.0, 4.0, 9.0])
 result_torch = anp.sqrt(x_torch)  # Returns torch.Tensor
 
-# Works with CasADi symbols for optimization
-import casadi as ca
-
-x_sym = ca.SX.sym("x")
-result_sym = anp.sqrt(x_sym)  # Returns CasADi expression
-
 # All NumPy-like operations work across backends
 result = anp.where(condition, value_if_true, value_if_false)
 result = anp.maximum(x1, x2)
@@ -343,9 +337,8 @@ Supported backends:
 - **NumPy** (default)
 - **PyTorch** (GPU acceleration, autodiff)
 - **JAX** (JIT compilation, autodiff)
-- **CasADi** (symbolic computation, optimization)
 
-All model functions (`drag_coef`, `thrust_max`, `thrust_min`, `fuel_flow`, `fuel_flow_min`) are tested across all backends for jet, turboprop, and piston aircraft types. This enables the same model code to work for simulation (NumPy/PyTorch/JAX) and optimization (CasADi).
+All model functions (`drag_coef`, `thrust_max`, `thrust_min`, `fuel_flow`, `fuel_flow_min`) are tested across all backends for jet, turboprop, and piston aircraft types, so the same model code serves simulation and gradient-based optimization.
 
 ## Contributing
 
@@ -370,6 +363,5 @@ European Union Public Licence v. 1.2 (EUPL-1.2) — see [LICENSE](LICENSE) for d
 ## Acknowledgments
 
 - EUROCONTROL for the BADA methodology
-- The CasADi team for symbolic computation
 - The OpenAP project for open-source aircraft data
 - The pycontrails team for Poll-Schumann parameters

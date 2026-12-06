@@ -2,7 +2,7 @@
 Tests for BADA3 aircraft performance models.
 
 Tests cover parsing, engine models (jet, turboprop, piston), aerodynamics,
-and CasADi symbolic compatibility.
+flight envelope limits and validation against the PTF/PTD reference tables.
 """
 
 import pytest
@@ -18,7 +18,6 @@ except Exception:
 
 from pathlib import Path
 
-import casadi as ca
 import numpy as np
 from ptd_parser import parse_ptd_file
 
@@ -271,45 +270,6 @@ class TestBADA3Integration:
         thrust_min = bada3_model.engine.thrust_min(state)
 
         assert thrust_min < drag < thrust_max
-
-
-class TestBADA3Symbolic:
-    """Tests for CasADi symbolic compatibility."""
-
-    def test_symbolic_thrust_and_gradient(self, bada3_model):
-        """Test symbolic thrust computation and gradient extraction."""
-        v_sym, h_sym = ca.MX.sym("v"), ca.MX.sym("h")
-
-        thrust = bada3_model.engine.thrust_max(
-            {
-                "true_airspeed": v_sym,
-                "altitude": h_sym,
-                "engine_setting": EngineSetting.MCMB,
-                "delta_isa": 0.0,
-            }
-        )
-        assert isinstance(thrust, ca.MX)
-
-        # Verify gradient computation
-        jac = ca.jacobian(thrust, ca.vertcat(v_sym, h_sym))
-        f = ca.Function("thrust_jac", [v_sym, h_sym], [jac])
-        grad = np.array(f(230.0, 10000.0)).flatten()
-
-        assert np.all(np.isfinite(grad))
-        assert grad[1] < 0  # Thrust decreases with altitude
-
-    def test_symbolic_drag(self, bada3_model):
-        """Test symbolic drag coefficient computation."""
-        cl_sym, mach_sym = ca.MX.sym("cl"), ca.MX.sym("mach")
-
-        cd = bada3_model.aerodynamics.drag_coef(
-            {
-                "lift_coef": cl_sym,
-                "mach_number": mach_sym,
-                "aerodynamic_configuration": AerodynamicConfig.CR,
-            }
-        )
-        assert isinstance(cd, ca.MX)
 
 
 # ==============================================================================
@@ -738,89 +698,6 @@ class TestBADA3LimitsArray:
 
         assert isinstance(max_alt, np.ndarray), "Expected array output"
         assert max_alt.shape == masses.shape, "Shape mismatch"
-
-
-class TestBADA3LimitsSymbolic:
-    """Tests for BADA3 limits with CasADi symbolic inputs."""
-
-    def test_min_cas_symbolic_mass(self, bada3_model):
-        """Test min_cas with CasADi symbolic mass."""
-        mass_sym = ca.MX.sym("mass")
-        state = {
-            "aerodynamic_configuration": AerodynamicConfig.CR,
-            "aircraft_mass": mass_sym,
-        }
-
-        min_cas = bada3_model.limits.min_cas(state)
-
-        # Should return CasADi expression
-        assert isinstance(min_cas, ca.MX), "Expected CasADi MX output"
-
-        # Create function and evaluate
-        f = ca.Function("min_cas", [mass_sym], [min_cas])
-        result = float(f(65000.0))
-
-        assert result > 0, "Evaluated stall speed must be positive"
-        assert result < 200, "Evaluated stall speed unreasonably high"
-
-    def test_min_cas_symbolic_gradient(self, bada3_model):
-        """Test gradient of min_cas w.r.t. mass."""
-        mass_sym = ca.MX.sym("mass")
-        state = {
-            "aerodynamic_configuration": AerodynamicConfig.CR,
-            "aircraft_mass": mass_sym,
-        }
-
-        min_cas = bada3_model.limits.min_cas(state)
-        grad = ca.jacobian(min_cas, mass_sym)
-
-        f = ca.Function("grad_min_cas", [mass_sym], [grad])
-        grad_val = float(f(65000.0))
-
-        # Gradient should be positive (stall speed increases with mass)
-        assert grad_val > 0, "d(min_cas)/d(mass) should be positive"
-        assert np.isfinite(grad_val), "Gradient should be finite"
-
-    def test_max_altitude_symbolic(self, bada3_model):
-        """Test max_altitude with CasADi symbolic inputs."""
-        mass_sym = ca.MX.sym("mass")
-        delta_isa_sym = ca.MX.sym("delta_isa")
-        state = {
-            "aircraft_mass": mass_sym,
-            "delta_isa": delta_isa_sym,
-        }
-
-        max_alt = bada3_model.limits.max_altitude(state)
-
-        assert isinstance(max_alt, ca.MX), "Expected CasADi MX output"
-
-        # Evaluate at reference conditions
-        f = ca.Function("max_alt", [mass_sym, delta_isa_sym], [max_alt])
-        result = float(f(65000.0, 0.0))
-
-        assert result > 20000, "Ceiling should be > FL200"
-        assert result < 50000, "Ceiling should be < FL500"
-
-    def test_max_altitude_symbolic_gradient(self, bada3_model):
-        """Test gradients of max_altitude w.r.t. mass and delta_isa."""
-        mass_sym = ca.MX.sym("mass")
-        delta_isa_sym = ca.MX.sym("delta_isa")
-        state = {
-            "aircraft_mass": mass_sym,
-            "delta_isa": delta_isa_sym,
-        }
-
-        max_alt = bada3_model.limits.max_altitude(state)
-        jac = ca.jacobian(max_alt, ca.vertcat(mass_sym, delta_isa_sym))
-
-        f = ca.Function("jac_max_alt", [mass_sym, delta_isa_sym], [jac])
-        grad = np.array(f(65000.0, 10.0)).flatten()
-
-        # d(max_alt)/d(mass) should be <= 0 (heavier = lower ceiling)
-        assert grad[0] <= 0, "d(max_alt)/d(mass) should be non-positive"
-        # d(max_alt)/d(delta_isa) should be <= 0 (hotter = lower ceiling)
-        assert grad[1] <= 0, "d(max_alt)/d(delta_isa) should be non-positive"
-        assert np.all(np.isfinite(grad)), "Gradients should be finite"
 
 
 class TestBADA3DescentPTDValidation:

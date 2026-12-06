@@ -38,8 +38,9 @@ else:
 
 __all__ = ["BADA4Limits"]
 
-# Threshold for detecting infinity (CasADi-compatible alternative to np.isinf)
-# Used because np.isinf doesn't work with CasADi symbolic types
+# Threshold for detecting infinity, used instead of np.isinf: the
+# openleaf.performance.numpy isinf is the plain NumPy function and does not
+# dispatch to other backends
 _INF_THRESHOLD = 1e10
 
 # Default CL_max fallback when configuration CL_max is undefined (infinite)
@@ -71,8 +72,8 @@ class BADA4Limits(LimitsModel[BADA4LimitsData]):
     Extends the base AircraftLimits to provide BADA4-specific
     configuration-dependent limits including VFE, VLE, MFA, and buffet CL_max.
 
-    All methods are fully vectorized and compatible with NumPy arrays
-    and CasADi symbolic types when using aerodynamic_configuration.
+    All methods are fully vectorized and accept arrays for
+    aerodynamic_configuration.
     """
 
     def __init__(
@@ -275,7 +276,7 @@ class BADA4Limits(LimitsModel[BADA4LimitsData]):
             )
             cl_max = np.where(lg_extended, cl_max_gear_dn, cl_max_clean)
 
-        # Handle undefined CL_max (use threshold comparison for CasADi compatibility)
+        # Handle undefined CL_max (threshold comparison instead of isinf)
         cl_max = np.where(cl_max > _INF_THRESHOLD, _CL_MAX_FALLBACK, cl_max)
 
         # Stall speed formula: V_stall = sqrt(2 * m * g / (rho_SL * S * CL_max))
@@ -348,7 +349,7 @@ class BADA4Limits(LimitsModel[BADA4LimitsData]):
             Maximum lift coefficient, or inf if not defined.
 
         Note:
-            Fully vectorized - config can be scalar or array/CasADi symbolic.
+            Fully vectorized - config can be scalar or array.
         """
         # Get CL_max for clean configuration (Mach-dependent)
         cl_max_clean = self.cl_max_clean(mach)

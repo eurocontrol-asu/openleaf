@@ -8,7 +8,7 @@
 Logical operations and boolean functions.
 
 Provides NumPy-like logical functions (logical_and, logical_or, logical_not, all, any)
-that work with NumPy arrays, CasADi symbolic types, and PyTorch tensors.
+that work with NumPy arrays, JAX arrays, and PyTorch tensors.
 """
 
 from __future__ import annotations
@@ -33,16 +33,10 @@ from typing import TYPE_CHECKING
 
 from openleaf.performance.numpy.backends import Backend
 from openleaf.performance.numpy.backends import get_array_namespace
-from openleaf.performance.numpy.backends import is_casadi_type
 
 
 if TYPE_CHECKING:
     from openleaf.performance.utils.types import ArrayScalarLike
-
-
-def _get_casadi():
-    """Lazy import CasADi."""
-    return Backend.CASADI.module
 
 
 def _coerce_torch(target, other):
@@ -107,8 +101,6 @@ def equal(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     Returns:
         Boolean array where x1 == x2.
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return x1 == x2
     x1, x2 = _ensure_pair(x1, x2)
     xp = get_array_namespace(x1, x2)
     return xp.equal(x1, x2)
@@ -124,8 +116,6 @@ def not_equal(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     Returns:
         Boolean array where x1 != x2.
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return x1 != x2
     x1, x2 = _ensure_pair(x1, x2)
     xp = get_array_namespace(x1, x2)
     return xp.not_equal(x1, x2)
@@ -141,8 +131,6 @@ def greater(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     Returns:
         Boolean array where x1 > x2.
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return x1 > x2
     x1, x2 = _ensure_pair(x1, x2)
     xp = get_array_namespace(x1, x2)
     return xp.greater(x1, x2)
@@ -158,8 +146,6 @@ def greater_equal(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     Returns:
         Boolean array where x1 >= x2.
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return x1 >= x2
     x1, x2 = _ensure_pair(x1, x2)
     xp = get_array_namespace(x1, x2)
     return xp.greater_equal(x1, x2)
@@ -175,8 +161,6 @@ def less(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     Returns:
         Boolean array where x1 < x2.
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return x1 < x2
     x1, x2 = _ensure_pair(x1, x2)
     xp = get_array_namespace(x1, x2)
     return xp.less(x1, x2)
@@ -192,8 +176,6 @@ def less_equal(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     Returns:
         Boolean array where x1 <= x2.
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return x1 <= x2
     x1, x2 = _ensure_pair(x1, x2)
     xp = get_array_namespace(x1, x2)
     return xp.less_equal(x1, x2)
@@ -223,15 +205,6 @@ def clip(
     See Also:
         https://numpy.org/doc/stable/reference/generated/numpy.clip.html
     """
-    if is_casadi_type([x, min, max], recursive=True):
-        ca = _get_casadi()
-        result = x
-        if min is not None:
-            result = ca.fmax(result, min)
-        if max is not None:
-            result = ca.fmin(result, max)
-        return result
-
     # Promote mixed backends (e.g. numpy x with torch bounds) the same way
     # where() does, instead of deriving the namespace from x alone.
     from openleaf.performance.numpy.conditionals import _promote_to_common_backend
@@ -260,9 +233,6 @@ def logical_and(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     See Also:
         https://numpy.org/doc/stable/reference/generated/numpy.logical_and.html
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return _get_casadi().logic_and(x1, x2)
-
     # Use Array API for NumPy/PyTorch/CuPy/JAX
     xp = get_array_namespace(x1, x2)
     return xp.logical_and(x1, x2)
@@ -281,9 +251,6 @@ def logical_or(x1: ArrayScalarLike, x2: ArrayScalarLike) -> ArrayScalarLike:
     See Also:
         https://numpy.org/doc/stable/reference/generated/numpy.logical_or.html
     """
-    if is_casadi_type([x1, x2], recursive=True):
-        return _get_casadi().logic_or(x1, x2)
-
     # Use Array API for NumPy/PyTorch/CuPy/JAX
     xp = get_array_namespace(x1, x2)
     return xp.logical_or(x1, x2)
@@ -301,9 +268,6 @@ def logical_not(x: ArrayScalarLike) -> ArrayScalarLike:
     See Also:
         https://numpy.org/doc/stable/reference/generated/numpy.logical_not.html
     """
-    if is_casadi_type(x, recursive=False):
-        return _get_casadi().logic_not(x)
-
     # Use Array API for NumPy/PyTorch/CuPy/JAX
     xp = get_array_namespace(x)
     return xp.logical_not(x)
@@ -313,30 +277,16 @@ def all(a: ArrayScalarLike, axis: int | None = None) -> ArrayScalarLike:
     """Test whether all array elements along a given axis evaluate to True.
 
     Args:
-        a: Input array or CasADi expression.
+        a: Input array.
         axis: Axis or axes along which to perform the logical AND reduction.
               None means all elements.
 
     Returns:
         Boolean result (or array of results if axis is specified).
 
-    Raises:
-        NotImplementedError: If axis is specified for CasADi types.
-
     See Also:
         https://numpy.org/doc/stable/reference/generated/numpy.all.html
     """
-    if is_casadi_type(a, recursive=False):
-        ca = _get_casadi()
-        # CasADi doesn't support axis parameter, only full reduction
-        if axis is not None:
-            msg = "axis parameter not supported for CasADi types in all()"
-            raise NotImplementedError(msg)
-        try:
-            return ca.logic_all(a)
-        except NotImplementedError:
-            return False
-
     # Use Array API for NumPy/PyTorch/CuPy/JAX
     xp = get_array_namespace(a)
     return xp.all(a, axis=axis)
@@ -346,30 +296,16 @@ def any(a: ArrayScalarLike, axis: int | None = None) -> ArrayScalarLike:
     """Test whether any array element along a given axis evaluates to True.
 
     Args:
-        a: Input array or CasADi expression.
+        a: Input array.
         axis: Axis or axes along which to perform the logical OR reduction.
               None means all elements.
 
     Returns:
         Boolean result (or array of results if axis is specified).
 
-    Raises:
-        NotImplementedError: If axis is specified for CasADi types.
-
     See Also:
         https://numpy.org/doc/stable/reference/generated/numpy.any.html
     """
-    if is_casadi_type(a, recursive=False):
-        ca = _get_casadi()
-        # CasADi doesn't support axis parameter, only full reduction
-        if axis is not None:
-            msg = "axis parameter not supported for CasADi types in any()"
-            raise NotImplementedError(msg)
-        try:
-            return ca.logic_any(a)
-        except NotImplementedError:
-            return False
-
     # Use Array API for NumPy/PyTorch/CuPy/JAX
     xp = get_array_namespace(a)
     return xp.any(a, axis=axis)

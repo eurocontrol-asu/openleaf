@@ -283,10 +283,10 @@ def residual(
     air_temperature: ArrayScalarLike,
     altitude: ArrayScalarLike,
 ) -> ArrayScalarLike:
-    """Compute TEM residual for use as optimization constraint.
+    """Compute the TEM residual.
 
-    Returns zero when the TEM equation is satisfied. Use as:
-        opti.subject_to(tem.residual(...) == 0)
+    Returns zero when the TEM equation is satisfied; use it as an equality
+    constraint or a penalty term in an optimizer.
 
     Args:
         thrust: Engine thrust [N].
@@ -418,11 +418,6 @@ class TotalEnergyModel:
         """
         if arr is None:
             return np.zeros_like(self._altitude, dtype=bool)
-        if np.is_casadi_type(arr, recursive=False):
-            # A symbolic input is by definition "provided"; NaN-validity is a
-            # numeric concept that cannot be evaluated on an expression graph
-            # (np.isnan is the numpy-only re-export and rejects MX/SX).
-            return np.ones_like(self._altitude, dtype=bool)
         return ~np.isnan(arr)
 
     @property

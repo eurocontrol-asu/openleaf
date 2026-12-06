@@ -86,8 +86,9 @@ __all__ = [
     "poly_eval",
 ]
 
-# Threshold for detecting infinity (CasADi-compatible alternative to np.isinf)
-# Used because np.isinf doesn't work with CasADi symbolic types
+# Threshold for detecting infinity, used instead of np.isinf: the
+# openleaf.performance.numpy isinf is the plain NumPy function and does not
+# dispatch to other backends
 _INF_THRESHOLD = 1e10
 
 # Default CL_max fallback when configuration CL_max is undefined (infinite)
@@ -111,18 +112,6 @@ def poly_eval(x: list, y: list, c: npt.NDArray):
         Scalar or array of polynomial values, same type as x/y.
     """
     coef = c.reshape((len(x), len(y)))
-
-    # If ANY element in x or y is a CasADi type, route the entire computation
-    # through CasADi to avoid mixed numpy/CasADi shape mismatches.  This can
-    # happen when some inputs (e.g. delta from ISA pressure) are plain floats
-    # while others (e.g. mach derived from a CasADi interpolant) are ca.DM or
-    # ca.MX.
-    if np.is_casadi_type(x + y, recursive=True):
-        import casadi as ca
-
-        x_mat = ca.horzcat(*x)  # (1, n_x)
-        y_mat = ca.horzcat(*y)  # (1, n_y)
-        return ca.sum2(ca.mtimes(x_mat, coef) * y_mat)
 
     x = np.stack(x, axis=-1)
     y = np.stack(y, axis=-1)
@@ -1843,7 +1832,7 @@ class BADA4Model(AircraftModel):
             Stall speed in knots CAS.
 
         Note:
-            Fully vectorized - config can be scalar or array/CasADi symbolic.
+            Fully vectorized - config can be scalar or array.
         """
         # Determine if we're using clean configuration with BLM model (vectorized)
         is_clean = np.logical_or(
@@ -1859,7 +1848,7 @@ class BADA4Model(AircraftModel):
         # Get CL_max for the configuration using config-based lookup
         cl_max = self.cl_max_config(config=config, mach=mach)
 
-        # Handle case where CL_max is not available (threshold comparison for CasADi)
+        # Handle case where CL_max is not available (threshold comparison instead of isinf)
         cl_max = np.where(cl_max > _INF_THRESHOLD, _CL_MAX_FALLBACK, cl_max)
 
         # Determine load factor for buffet margin (vectorized)

@@ -1,50 +1,8 @@
 # Switch backend
 
-By default, `openleaf-performance` uses NumPy arrays. You can switch to CasADi,
-JAX, or PyTorch by simply passing different array types as input. No
-configuration or code changes are needed in the model layer.
-
-## Use CasADi for trajectory optimization
-
-CasADi enables symbolic automatic differentiation, required by NLP solvers
-like IPOPT.
-
-```python
-import casadi as ca
-import numpy as np
-from openleaf.performance.core import TrajectoryData
-from openleaf.performance.models.openap import OpenAPModel
-
-model = OpenAPModel("A320")
-n = 100  # number of trajectory points
-
-# Create CasADi symbolic variables
-altitude = ca.MX.sym("altitude", n)
-tas = ca.MX.sym("tas", n)
-vs = ca.MX.sym("vs", n)
-mass = ca.MX.sym("mass", n)
-accel = ca.MX.sym("accel", n)
-
-# TrajectoryData works with CasADi MX types unchanged
-traj = TrajectoryData(
-    {
-        "altitude": altitude,
-        "true_airspeed": tas,
-        "vertical_speed": vs,
-        "aircraft_mass": mass,
-        "acceleration": accel,
-    }
-)
-
-perf = traj.with_aircraft(model)
-
-# perf.fuel_flow is now a CasADi symbolic expression
-# Use it in an NLP objective or constraint
-total_fuel = ca.sum1(perf.fuel_flow)
-```
-
-All internal operations (`np.where`, `np.sqrt`, interpolation) automatically
-dispatch to CasADi equivalents.
+By default, `openleaf-performance` uses NumPy arrays. You can switch to JAX or
+PyTorch by simply passing different array types as input. No configuration or
+code changes are needed in the model layer.
 
 ## Use JAX for GPU acceleration
 
@@ -94,25 +52,20 @@ print(perf.fuel_flow)  # PyTorch tensor
 
 ## How dispatch works internally
 
-The dispatch layer in `openleaf.performance.numpy` checks input types at
-runtime:
-
-1. If any input is a CasADi type (`MX`, `DM`, `SX`), use CasADi operations
-2. Otherwise, use `array-api-compat` to get the correct namespace (NumPy, JAX,
-   or PyTorch)
+The dispatch layer in `openleaf.performance.numpy` uses `array-api-compat` to
+get the namespace of its inputs (NumPy, JAX, or PyTorch) at runtime.
 
 This means you never need to change model code or configuration. The backend
 is determined entirely by the types you pass in.
 
 ## Limitations
 
-- **CasADi**: No boolean indexing or shape inspection at build time. All
-  branching must use `np.where`.
 - **JAX**: Requires `jax` and `jaxlib` installed. JIT compilation adds
-  overhead on first call.
+  overhead on first call. Enable 64-bit floats
+  (`jax.config.update("jax_enable_x64", True)`) for results that match NumPy.
 - **PyTorch**: Some operations may not support all dtypes (e.g., complex).
-- **Interpolation**: `bspline` method always uses CasADi regardless of input
-  type (SciPy has no B-spline interpn).
+- **Interpolation**: `interp` and `interpn` are NumPy/SciPy functions and
+  return NumPy arrays for any input type.
 
 See [Multi-backend dispatch](../explanation/backends.md) for a deeper
 explanation of the dispatch architecture.

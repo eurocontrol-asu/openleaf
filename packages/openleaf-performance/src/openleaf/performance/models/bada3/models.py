@@ -513,7 +513,7 @@ class BADA3PistonEngineModel(BADA3PropellerModel):
         v: ArrayScalarLike,
         thrust: ArrayScalarLike,
     ) -> ArrayScalarLike:
-        # Multiply by (thrust * 0 + 1) to preserve backend type (torch/CasADi/JAX)
+        # Multiply by (thrust * 0 + 1) to preserve backend type (torch/JAX)
         return (thrust * 0 + 1) * self.data.cf_1 / _MINUTES_TO_SECONDS
 
     def _fuel_flow_min(
@@ -521,7 +521,7 @@ class BADA3PistonEngineModel(BADA3PropellerModel):
         *,
         h: ArrayScalarLike,
     ) -> ArrayScalarLike:
-        # Multiply by (h * 0 + 1) to preserve backend type (torch/CasADi/JAX)
+        # Multiply by (h * 0 + 1) to preserve backend type (torch/JAX)
         return (h * 0 + 1) * self.data.cf_3 / _MINUTES_TO_SECONDS
 
 

@@ -641,29 +641,16 @@ class TestTotalEnergyModel:
         # Thrust should be different due to different f
         assert not np.allclose(model_mach.thrust, model_default.thrust)
 
-    @pytest.mark.parametrize(
-        "inputs",
-        [
-            {},
-            {"vertical_speed": np.array([10.0])},
-            {"thrust": np.array([50000.0])},
-            {"thrust": np.array([50000.0]), "vertical_speed": np.array([10.0])},
-        ],
-        ids=["defaults", "vertical_speed", "thrust", "thrust+vertical_speed"],
-    )
-    def test_symbolic_drag_matches_numeric(self, base_state, inputs):
-        """A CasADi drag resolves to the same state as the numeric drag."""
-        ca = pytest.importorskip("casadi")
-        drag = ca.MX.sym("drag")
-        symbolic = tem.TotalEnergyModel(**{**base_state, "drag": drag}, **inputs)
-        numeric = tem.TotalEnergyModel(**base_state, **inputs)
-
-        evaluate = ca.Function(
-            "tem", [drag], [symbolic.thrust, symbolic.vertical_speed, symbolic.f]
+    def test_nan_thrust_rows_fall_back_to_drag(self):
+        """Rows with NaN thrust fall back to the default (thrust = drag)."""
+        model = tem.TotalEnergyModel(
+            drag=np.array([40e3, 41e3]),
+            mass=np.array([60e3, 60e3]),
+            true_airspeed=np.array([230.0, 231.0]),
+            altitude=np.array([10_000.0, 10_100.0]),
+            thrust=np.array([45e3, np.nan]),
         )
-        for result, expected in zip(
-            evaluate(base_state["drag"]),
-            (numeric.thrust, numeric.vertical_speed, numeric.f),
-            strict=True,
-        ):
-            np.testing.assert_allclose(np.asarray(result).ravel(), expected)
+        resolved = np.asarray(model.thrust)
+        # Row 0: provided thrust; row 1: NaN falls back to default (drag)
+        assert resolved[0] == pytest.approx(45e3)
+        assert resolved[1] == pytest.approx(41e3)

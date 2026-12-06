@@ -85,8 +85,9 @@ _BACKEND = OpenleafBackend()
 def _unwrap_ndarrayconvert(obj: object) -> None:
     """Unwrap @ndarrayconvert decorators from an OpenAP object's methods.
 
-    OpenAP's @ndarrayconvert decorator passes CasADi and JAX values through but
-    converts every other input, PyTorch tensors included, to a NumPy array,
+    OpenAP's @ndarrayconvert decorator passes some array types (JAX arrays
+    among them) through but converts other inputs, PyTorch tensors included,
+    to NumPy arrays,
     which would detach tensors from the autograd graph. This function replaces
     decorated methods with their original unwrapped versions.
 
@@ -128,7 +129,7 @@ class OpenAPAeroModel(AerodynamicsModel[OpenAPAerodynamicsData]):
     """Aerodynamic model using OpenAP.
 
     Wraps OpenAP's Drag class on the openleaf math backend, so it accepts
-    NumPy, CasADi, PyTorch and JAX inputs.
+    NumPy, PyTorch and JAX inputs.
     """
 
     def __init__(self, model_name: str, data: OpenAPAerodynamicsData) -> None:
@@ -163,7 +164,7 @@ class OpenAPAeroModel(AerodynamicsModel[OpenAPAerodynamicsData]):
     def drag_coef(self, data: KeyedData) -> ArrayScalarLike:
         """Calculate drag coefficient.
 
-        CasADi-compatible: Uses np.where for configuration selection.
+        Vectorized: uses np.where for configuration selection.
 
         Args:
             data: Flight state with:
@@ -193,7 +194,7 @@ class OpenAPAeroModel(AerodynamicsModel[OpenAPAerodynamicsData]):
         flap_angle = data.get("flap_angle", 0.0)
         gear_extended = data.get("landing_gear", False)
 
-        # Compute both configurations (CasADi-compatible)
+        # Compute both configurations (selected with np.where below)
         drag_clean = self._drag.clean(mass=mass, tas=tas_kt, alt=altitude_ft, vs=vs_fpm)
         drag_nonclean = self._drag.nonclean(
             mass=mass,
@@ -224,7 +225,7 @@ class OpenAPEngineModel(EngineModel[OpenAPEngineData]):
     """Engine model using OpenAP.
 
     Wraps OpenAP's Thrust and FuelFlow classes on the openleaf math backend, so
-    they accept NumPy, CasADi, PyTorch and JAX inputs.
+    they accept NumPy, PyTorch and JAX inputs.
     """
 
     def __init__(self, model_name: str, data: OpenAPEngineData) -> None:

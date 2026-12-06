@@ -13,9 +13,9 @@
 ---
 
 `openleaf-performance` provides aircraft performance models (BADA3, BADA4, OpenAP,
-Poll-Schumann) behind a unified interface. All models support NumPy arrays and
-CasADi symbolic types, making them suitable for both analysis and trajectory
-optimization.
+Poll-Schumann) behind a unified interface. All models accept NumPy, JAX and
+PyTorch arrays, making them suitable for both analysis and gradient-based
+trajectory optimization.
 
 ## Installation
 
@@ -53,7 +53,7 @@ print(perf.fuel_flow)  # Fuel flow rate [kg/s]
 ## Features
 
 - **4 performance models** -- BADA3, BADA4, OpenAP, and Poll-Schumann
-- **Multi-backend dispatch** -- NumPy, JAX, CasADi, and PyTorch via a unified array API
+- **Multi-backend dispatch** -- NumPy, JAX, and PyTorch via a unified array API
 - **Lazy trajectory container** -- automatic ISA, airspeed conversions, energy share factor
 - **Flight envelope checking** -- configurable violation modes (ignore, warn, raise)
 - **Unified factory** -- load any model by ICAO code with `ModelFactory.load()`

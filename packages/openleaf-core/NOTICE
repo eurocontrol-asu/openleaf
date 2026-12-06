@@ -52,5 +52,5 @@ This product includes software developed by third parties:
 
 OpenLeaf also uses third-party libraries installed as separate
 distributions (numpy, scipy, pandas, pydantic, structlog, rich, and
-optionally casadi (LGPL-3.0), openap (LGPL-3.0), pycontrails (Apache-2.0),
-jax, torch). Those projects' own licenses apply to their distributions.
+optionally openap (LGPL-3.0), pycontrails (Apache-2.0), jax, torch).
+Those projects' own licenses apply to their distributions.

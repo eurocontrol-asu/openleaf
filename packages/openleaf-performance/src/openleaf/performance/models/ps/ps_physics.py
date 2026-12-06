@@ -5,7 +5,7 @@
 # Copyright (c) 2021-present Contrails.org and the Breakthrough Energy Foundation
 # Licensed under the Apache License, Version 2.0 (see LICENSES/Apache-2.0.txt and
 # LICENSES/NOTICE-pycontrails.txt). Modified by EUROCONTROL (2026): refactored into
-# standalone functions and vectorized for multi-backend (NumPy/CasADi) dispatch.
+# standalone functions and vectorized for multi-backend (NumPy/JAX/PyTorch) dispatch.
 
 """Poll-Schumann (PS) physics and aerodynamics functions.
 

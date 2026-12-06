@@ -4,21 +4,14 @@
 """
 Backend detection and registration for multi-backend array support.
 
-Uses the Array API standard (NEP 47) via array-api-compat for seamless
-interoperability between NumPy, PyTorch, CuPy, and JAX. CasADi requires
-special handling as a symbolic computation backend.
+Uses the Array API standard via array-api-compat for interoperability
+between NumPy, PyTorch, CuPy, and JAX.
 
 Usage:
-    from openleaf.performance.numpy.backends import get_array_namespace, Backend, is_casadi_type
+    from openleaf.performance.numpy.backends import get_array_namespace
 
-    # Check for CasADi first (symbolic computation needs special dispatch)
-    if is_casadi_type(x):
-        # CasADi-specific code
-        ...
-    else:
-        # Use Array API for NumPy/PyTorch/CuPy/JAX
-        xp = get_array_namespace(x)
-        result = xp.sqrt(x)
+    xp = get_array_namespace(x)
+    result = xp.sqrt(x)
 """
 
 from __future__ import annotations
@@ -26,7 +19,6 @@ from __future__ import annotations
 import importlib.util
 import typing
 from enum import Enum
-from enum import auto
 from typing import Any
 
 
@@ -41,7 +33,6 @@ __all__ = [
     "Backend",
     "get_array_namespace",
     "get_backend",
-    "is_casadi_type",
     "is_torch_type",
     "require_backend",
 ]
@@ -50,9 +41,9 @@ __all__ = [
 class Backend(Enum):
     """Supported array backends with lazy availability checking."""
 
-    NUMPY = auto()
-    CASADI = auto()
-    TORCH = auto()
+    # Explicit values keep the member values stable across releases.
+    NUMPY = 1
+    TORCH = 3
 
     @property
     def available(self) -> bool:
@@ -77,7 +68,6 @@ _BACKEND_MODULES: dict[Backend, Any] = {}
 # Mapping from backend to import name
 _IMPORT_NAMES: dict[Backend, str] = {
     Backend.NUMPY: "numpy",
-    Backend.CASADI: "casadi",
     Backend.TORCH: "torch",
 }
 
@@ -117,9 +107,6 @@ def get_array_namespace(*arrays: Any) -> Any:
     Returns:
         The array namespace module (numpy, torch, cupy, or jax.numpy).
         Returns numpy for Python scalars (int, float, complex).
-
-    Note:
-        CasADi is NOT handled by this function - check is_casadi_type() first.
 
     Example:
         >>> import numpy as np
@@ -166,14 +153,6 @@ def get_backend(obj: Any) -> Backend:
     Note:
         Returns NUMPY for scalars and unknown types (safest default).
     """
-    obj_type = type(obj)
-
-    # Check CasADi first (symbolic types need special handling)
-    if Backend.CASADI.available:
-        ca = Backend.CASADI.module
-        if obj_type in (ca.MX, ca.DM, ca.SX):
-            return Backend.CASADI
-
     # Check PyTorch
     if Backend.TORCH.available:
         torch = Backend.TORCH.module
@@ -227,48 +206,6 @@ def _check_container(obj: Any, checker: Callable[..., bool], *, np: Any) -> bool
 
     if isinstance(obj, dict):
         return any(checker(v, recursive=True) for v in obj.values())
-
-    return False
-
-
-def is_casadi_type(obj: Any, recursive: bool = True) -> bool:
-    """Check if an object is or contains a CasADi data type.
-
-    This is the main dispatch check - returns True if the object is a CasADi
-    type (MX, DM, SX) or, if recursive=True, if any nested element is a
-    CasADi type.
-
-    Args:
-        obj: The object to evaluate.
-        recursive: If True, recursively check container types (list, tuple,
-            dict, set) for nested CasADi types. Default is True.
-
-    Returns:
-        True if the object is (or contains) a CasADi type, False otherwise.
-        Always returns False if CasADi is not installed.
-    """
-    if not Backend.CASADI.available:
-        return False
-
-    ca = Backend.CASADI.module
-    np = Backend.NUMPY.module
-    t = type(obj)
-
-    # NumPy arrays cannot contain CasADi types (unless object dtype)
-    if t == np.ndarray and obj.dtype != "O":
-        return False
-
-    # Skip Python scalar types
-    if t in _SCALAR_TYPES:
-        return False
-
-    # Direct CasADi type check
-    if t in (ca.MX, ca.DM, ca.SX):
-        return True
-
-    # Recursive check for containers
-    if recursive:
-        return _check_container(obj, is_casadi_type, np=np)
 
     return False
 

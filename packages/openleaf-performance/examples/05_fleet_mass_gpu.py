@@ -5,14 +5,13 @@ Fleet-Scale Mass Estimation on GPU via OpenLeaf's PyTorch Backend.
 Estimates takeoff mass for N flights simultaneously using gradient descent
 through the TEM forward simulation on PyTorch tensors.
 
-The formulation mirrors example 01 (CasADi):
+The formulation:
     - IC: h[0] = h_obs[0], V[0] = V_obs[0], m[0] = m0 (unknown)
     - Decision variables: m0 and ESF[t] per flight
     - Forward-Euler TEM integration: (h, V, m) propagated step by step
     - Objective: ||h_sim - h_obs||² + ||V_sim - V_obs||²
     - OpenLeaf's thrust_max(), drag_coef(), fuel_flow() run on batched tensors
 
-The key difference: CasADi + IPOPT solves one flight at a time.
 PyTorch stacks the fleet as a batch dimension and backpropagates
 through the entire forward simulation for all flights simultaneously.
 
@@ -224,7 +223,7 @@ def fleet_mass_estimation(
         # Forward TEM simulation — entire fleet in one pass
         h_sim, v_sim = tem_forward(model, m0, esf, h_obs, v_obs, dt)
 
-        # Objective: specific energy error (same as CasADi formulation)
+        # Objective: specific energy error
         Ep_err = G * (h_sim - h_obs)          # potential energy error [J/kg]
         Ek_err = 0.5 * (v_sim**2 - v_obs**2)  # kinetic energy error [J/kg]
         loss = (Ep_err**2).mean() + (Ek_err**2).mean()
@@ -282,18 +281,12 @@ def main(
         perf_model, climb, fleet_size, device, epochs=epochs,
     )
 
-    # Compare with CasADi result from example 01
-    casadi_time = 1.2  # seconds per flight (from paper)
-    casadi_equiv = fleet_size * casadi_time
-
     table = Table(title="Fleet Mass Estimation")
     table.add_column("Metric")
     table.add_column("Value")
     table.add_row("Fleet size", f"{fleet_size}")
     table.add_row("Total time", f"{elapsed:.1f} s")
     table.add_row("Per-flight time", f"{elapsed/fleet_size*1000:.1f} ms")
-    table.add_row("CasADi equivalent", f"{casadi_equiv:.0f} s ({casadi_equiv/60:.1f} min)")
-    table.add_row("Speedup", f"{casadi_equiv/elapsed:.0f}×")
     table.add_row("m₀ estimate", f"{m0_est.mean().item():.0f} kg")
     table.add_row("Final loss", f"{losses[-1]:.2e}")
     console.print(table)

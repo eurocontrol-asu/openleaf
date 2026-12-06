@@ -1,10 +1,10 @@
 """
 Tests for the OpenAP aircraft performance model wrapper.
 
-Tests cover aerodynamics, engine model, and CasADi symbolic compatibility.
+Tests cover aerodynamics, engine model, flight envelope limits and
+validation against the openap library.
 """
 
-import casadi as ca
 import numpy as np
 import pytest
 
@@ -181,95 +181,8 @@ class TestOpenAPIntegration:
         assert 10 < cl / cd < 25
 
 
-class TestOpenAPSymbolic:
-    """Tests for CasADi symbolic compatibility."""
-
-    def test_symbolic_thrust(self, openap_model: OpenAPModel):
-        """Test symbolic thrust computation.
-
-        Note: vertical_speed must be numeric because OpenAP uses Python
-        control flow (if/else) on this value, which is not CasADi-compatible.
-        """
-        mach_sym = ca.MX.sym("mach")
-        tas_sym = ca.MX.sym("tas")
-        alt_sym = ca.MX.sym("alt")
-
-        state = {
-            "mach_number": mach_sym,
-            "true_airspeed": tas_sym,
-            "altitude": alt_sym,
-            "vertical_speed": 0.0,  # Must be numeric for OpenAP's if/else logic
-        }
-        thrust = openap_model.engine.thrust_max(state)
-        assert isinstance(thrust, ca.MX)
-
-    def test_symbolic_drag(self, openap_model: OpenAPModel):
-        """Test symbolic drag computation with string config."""
-        mass_sym = ca.MX.sym("mass")
-        tas_sym = ca.MX.sym("tas")
-        alt_sym = ca.MX.sym("alt")
-
-        state = {
-            "altitude": alt_sym,
-            "true_airspeed": tas_sym,
-            "aircraft_mass": mass_sym,
-            "vertical_speed": 0.0,
-            "aerodynamic_configuration": AerodynamicConfig.CR,
-        }
-        cd = openap_model.aerodynamics.drag_coef(state)
-        assert isinstance(cd, ca.MX)
-
-    def test_symbolic_drag_with_symbolic_config(self, openap_model: OpenAPModel):
-        """Test that drag computation is CasADi-compatible.
-
-        The drag_coef method computes both clean and nonclean drag and uses
-        np.where to select based on configuration. This enables:
-        1. Symbolic inputs (mass, tas, altitude) with concrete config strings
-        2. Future support for configuration-switching in trajectory optimization
-
-        Both clean and nonclean configurations are evaluated internally,
-        making the function differentiable even when the configuration
-        affects which physics model is used.
-        """
-        mass_sym = ca.MX.sym("mass")
-        tas_sym = ca.MX.sym("tas")
-        alt_sym = ca.MX.sym("alt")
-
-        # Test clean configuration with symbolic inputs
-        state_clean = {
-            "altitude": alt_sym,
-            "true_airspeed": tas_sym,
-            "aircraft_mass": mass_sym,
-            "vertical_speed": 0.0,
-            "aerodynamic_configuration": AerodynamicConfig.CR,
-        }
-        cd_clean = openap_model.aerodynamics.drag_coef(state_clean)
-        assert isinstance(cd_clean, ca.MX)
-
-        # Test nonclean configuration with symbolic inputs
-        state_nonclean = {
-            "altitude": alt_sym,
-            "true_airspeed": tas_sym,
-            "aircraft_mass": mass_sym,
-            "vertical_speed": 0.0,
-            "aerodynamic_configuration": AerodynamicConfig.AP,  # Non-clean config
-            "flap_angle": 15.0,
-            "landing_gear": True,
-        }
-        cd_nonclean = openap_model.aerodynamics.drag_coef(state_nonclean)
-        assert isinstance(cd_nonclean, ca.MX)
-
-        # Verify both can be evaluated numerically
-        f_clean = ca.Function("cd_clean", [mass_sym, tas_sym, alt_sym], [cd_clean])
-        f_nonclean = ca.Function("cd_nonclean", [mass_sym, tas_sym, alt_sym], [cd_nonclean])
-
-        result_clean = float(f_clean(65000, 250, 10000))
-        result_nonclean = float(f_nonclean(65000, 250, 10000))
-
-        # Non-clean should have higher drag due to flaps and gear
-        assert result_nonclean > result_clean
-        assert result_clean > 0
-        assert result_nonclean > 0
+class TestOpenAPConfiguration:
+    """Tests for aerodynamic configuration selection."""
 
     def test_aerodynamic_config_enum(self, openap_model: OpenAPModel):
         """Test drag computation accepts AerodynamicConfig enum.
@@ -339,9 +252,8 @@ OPENAP_TOLERANCE = 0.004  # 0.4% to account for ISA model differences
 def openap_refs():
     """Load reference OpenAP models.
 
-    Note: We use the standard OpenAP models (not openap.casadi) because
-    openleaf.performance.models.openap now uses standard OpenAP with openleaf.performance.numpy injection
-    for CasADi compatibility, rather than the separate openap.casadi module.
+    Note: openleaf.performance.models.openap runs the standard OpenAP models
+    with openleaf.performance.numpy injected, so these are the matching references.
     """
     from openap import Drag
     from openap import FuelFlow
