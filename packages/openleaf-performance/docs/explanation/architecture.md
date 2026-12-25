@@ -120,7 +120,9 @@ Domain modules used by models and trajectory calculations:
 - **`isa`** -- International Standard Atmosphere (temperature, pressure, density
   from altitude). Provides `AtmosphericState` with cached properties.
 - **`aero`** -- Aerodynamic calculations (dynamic pressure, drag, thrust
-  required). `AircraftAirspeed` converts between TAS, CAS, and Mach.
+  required). `AircraftAirspeed` converts between TAS, CAS, and Mach;
+  `mach_from_cas` and `cas_from_mach` are its CAS-Mach conversions as plain
+  functions of the static pressure.
 - **`esf`** -- Energy share factor for different speed schedules (constant CAS,
   constant Mach, acceleration/deceleration).
 - **`tem`** -- Total Energy Model (BADA equation 3.1-1). Computes rate of

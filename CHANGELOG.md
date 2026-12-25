@@ -17,6 +17,12 @@ and `core/vX.Y.Z` for `openleaf-core`.
   efficiency that PS `fuel_flow` uses, with the same thrust-coefficient clip
   and floor (#45). The raw correlation `overall_propulsion_efficiency` is
   re-exported from `openleaf.performance.models.ps`.
+- `aero.mach_from_cas(cas, p)` and `aero.cas_from_mach(mach, p)`: the CAS-Mach
+  conversions as plain functions of the static pressure, for callers that
+  need no TAS (and so no temperature) and trace them, for example inside a
+  `jax.lax.scan`. `AircraftAirspeed` now calls them, so both give the same
+  values. Their radicand is clamped at zero, so a rounding below zero gives
+  zero rather than NaN.
 
 #### Changed
 
