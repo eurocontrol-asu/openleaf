@@ -15,9 +15,11 @@ __all__ = [
     "AircraftAirspeed",
     "aerodynamic_coefficient",
     "aerodynamic_force",
+    "cas_from_mach",
     "crossover_altitude",
     "dynamic_pressure",
     "f_from_gradient",
+    "mach_from_cas",
     "thrust_required",
     "thrust_required_from_acceleration",
 ]
@@ -197,6 +199,64 @@ def thrust_required_from_acceleration(
 # --- Speed Conversions ---
 
 
+def mach_from_cas(cas: ArrayScalarLike, p: ArrayScalarLike) -> ArrayScalarLike:
+    """Convert calibrated airspeed to Mach number at a static pressure.
+
+    The calibrated airspeed gives the impact pressure qc (the sea-level
+    isentropic relation), and qc over the static pressure gives the Mach
+    number (the subsonic isentropic relation). The conversion depends on the
+    static pressure alone, not on the air temperature, so it needs no
+    ``AircraftAirspeed`` (which also computes a density and a speed of sound).
+
+    The radicand is clamped at zero: it is non-negative in exact arithmetic,
+    and the clamp keeps a rounding below zero from giving NaN.
+
+    Args:
+        cas: Calibrated airspeed [m/s].
+        p: Static air pressure [Pa].
+
+    Returns:
+        Mach number [-].
+
+    See Also:
+        cas_from_mach: The inverse conversion.
+    """
+    mu = isa.MU
+    qc_p0 = np.power(1.0 + 0.5 * mu * cas**2 * isa.RHO_SL / isa.P_SL, 1.0 / mu) - 1.0
+    ratio = np.power(1.0 + qc_p0 * isa.P_SL / p, mu) - 1.0
+    # Mach from impact-pressure ratio: coefficient is 2/(gamma-1), NOT 2/mu.
+    # mu = (gamma-1)/gamma; using 2/mu here overestimates Mach by sqrt(gamma).
+    return np.sqrt(np.maximum(2.0 / (isa.GAMMA - 1.0) * ratio, 0.0))
+
+
+def cas_from_mach(mach: ArrayScalarLike, p: ArrayScalarLike) -> ArrayScalarLike:
+    """Convert Mach number to calibrated airspeed at a static pressure.
+
+    The inverse of :func:`mach_from_cas`, by the same isentropic relations:
+    the Mach number gives qc over the static pressure, and qc gives the
+    calibrated airspeed. The round trip is exact to rounding, since
+    ``A_0**2 = GAMMA * P_SL / RHO_SL`` makes the two sea-level forms
+    identical. The radicand is clamped at zero, as in :func:`mach_from_cas`.
+
+    Args:
+        mach: Mach number [-].
+        p: Static air pressure [Pa].
+
+    Returns:
+        Calibrated airspeed [m/s].
+
+    See Also:
+        mach_from_cas: The inverse conversion.
+    """
+    mu = isa.MU
+    # Impact-pressure ratio from Mach: coefficient is 0.5*(gamma-1), NOT 0.5*mu.
+    # (The outer 2/mu * P_SL/RHO_SL term is correct: it carries a0^2 = gamma*P_SL/RHO_SL.)
+    qc_p = np.power(1.0 + 0.5 * (isa.GAMMA - 1.0) * mach**2, 1.0 / mu) - 1.0
+    qc_p0 = qc_p * p / isa.P_SL
+    inner = np.power(1.0 + qc_p0, mu) - 1.0
+    return np.sqrt(np.maximum(2.0 / mu * (isa.P_SL / isa.RHO_SL) * inner, 0.0))
+
+
 def crossover_altitude(cas: ArrayScalarLike, mach: ArrayScalarLike) -> ArrayScalarLike:
     """Calculate the altitude where CAS and Mach constraints intersect.
 
@@ -282,11 +342,7 @@ class AircraftAirspeed:
             return self._mach
         if self._tas is not None:
             return self._tas / self._a
-        mu = isa.MU
-        qc_p0 = (1 + 0.5 * mu * self._cas**2 * isa.RHO_SL / isa.P_SL) ** (1 / mu) - 1
-        # Mach from impact-pressure ratio: coefficient is 2/(gamma-1), NOT 2/mu.
-        # mu = (gamma-1)/gamma; using 2/mu here overestimates Mach by sqrt(gamma).
-        return np.sqrt((2.0 / (isa.GAMMA - 1.0)) * ((1 + qc_p0 * isa.P_SL / self.p) ** mu - 1))
+        return mach_from_cas(self._cas, self.p)
 
     @cached_property
     def true_airspeed(self) -> ArrayScalarLike:
@@ -296,9 +352,4 @@ class AircraftAirspeed:
     @cached_property
     def calibrated_airspeed(self) -> ArrayScalarLike:
         """Convert to calibrated airspeed."""
-        mu = isa.MU
-        # Impact-pressure ratio from Mach: coefficient is 0.5*(gamma-1), NOT 0.5*mu.
-        # (The outer 2/mu * P_SL/RHO_SL term is correct: it carries a0^2 = gamma*P_SL/RHO_SL.)
-        qc_p = (1 + 0.5 * (isa.GAMMA - 1.0) * self.mach_number**2) ** (1 / mu) - 1
-        qc_p0 = qc_p * self.p / isa.P_SL
-        return np.sqrt((2 / mu) * (isa.P_SL / isa.RHO_SL) * ((1 + qc_p0) ** mu - 1))
+        return cas_from_mach(self.mach_number, self.p)

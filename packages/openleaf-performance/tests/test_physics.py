@@ -15,8 +15,10 @@ from hypothesis import strategies as st
 
 import openleaf.performance.physics.isa as isa
 from openleaf.performance.physics.aero import AircraftAirspeed
+from openleaf.performance.physics.aero import cas_from_mach
 from openleaf.performance.physics.aero import crossover_altitude
 from openleaf.performance.physics.aero import dynamic_pressure
+from openleaf.performance.physics.aero import mach_from_cas
 from openleaf.performance.physics.aero import thrust_required
 from openleaf.performance.physics.aero import thrust_required_from_acceleration
 from openleaf.performance.physics.isa import air_pressure
@@ -360,6 +362,54 @@ class TestAircraftAirspeedSymbolic:
         cas = airspeed.calibrated_airspeed
 
         assert isinstance(cas, ca.MX)
+
+
+class TestCasMachConversions:
+    """Tests for the function forms mach_from_cas and cas_from_mach."""
+
+    def test_sea_level_cas_equals_mach_speed(self):
+        """At sea-level pressure, CAS is Mach times the sea-level speed of sound."""
+        a0 = float(np.sqrt(isa.GAMMA * isa.P_SL / isa.RHO_SL))
+        assert np.isclose(float(mach_from_cas(150.0, isa.P_SL)), 150.0 / a0, rtol=1e-12)
+        assert np.isclose(float(cas_from_mach(0.8, isa.P_SL)), 0.8 * a0, rtol=1e-12)
+
+    def test_roundtrip(self):
+        """CAS -> Mach -> CAS is exact to rounding over a cruise envelope."""
+        cas = np.linspace(60.0, 190.0, 27)[:, None]
+        p = air_pressure(np.linspace(0.0, 13000.0, 14))[None, :]
+        back = cas_from_mach(mach_from_cas(cas, p), p)
+        np.testing.assert_allclose(back, np.broadcast_to(cas, back.shape), rtol=1e-13)
+
+    def test_matches_aircraft_airspeed(self):
+        """The functions give AircraftAirspeed's values, at any temperature."""
+        p = 0.2234 * isa.P_SL
+        for T in (210.0, 230.0, 250.0):
+            assert mach_from_cas(150.0, p) == AircraftAirspeed(T=T, p=p, cas=150.0).mach_number
+            assert (
+                cas_from_mach(0.78, p) == AircraftAirspeed(T=T, p=p, mach=0.78).calibrated_airspeed
+            )
+
+    def test_zero_speed(self):
+        """Zero speed converts to zero, not NaN."""
+        assert float(mach_from_cas(0.0, 25000.0)) == 0.0
+        assert float(cas_from_mach(0.0, 25000.0)) == 0.0
+
+    def test_jax_traceable(self):
+        """Both functions trace under jax.jit and differentiate."""
+        jax = pytest.importorskip("jax")
+        jnp = jax.numpy
+        p = jnp.asarray(25000.0)
+        mach = jax.jit(mach_from_cas)(jnp.asarray(130.0), p)
+        assert np.isclose(float(mach), float(mach_from_cas(130.0, 25000.0)), rtol=1e-6)
+        grad = jax.grad(lambda m: cas_from_mach(m, p))(jnp.asarray(0.78))
+        assert float(grad) > 0.0
+
+    def test_symbolic(self):
+        """Both functions accept CasADi symbols."""
+        cas = ca.MX.sym("cas")
+        p = ca.MX.sym("p")
+        assert isinstance(mach_from_cas(cas, p), ca.MX)
+        assert isinstance(cas_from_mach(cas, p), ca.MX)
 
 
 class TestCrossoverAltitude:
